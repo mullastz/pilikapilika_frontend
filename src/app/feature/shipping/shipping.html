@@ -1056,7 +1056,7 @@
               </ng-container>
               <div class="flex justify-between border-b border-gray-200 dark:border-gray-700 pb-2">
                 <span class="text-sm text-gray-500">Status</span>
-                <span class="text-xs px-2 py-0.5 rounded-full" [ngClass]="getStatusClass(s.status)">{{formatStatus(s.status)}}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full" [ngClass]="getStatusClass(s.status)">{{formatStatus(s.status, s.transport_method)}}</span>
               </div>
               <ng-container *ngIf="s.container_id">
                 <div class="flex justify-between border-b border-gray-200 dark:border-gray-700 pb-2">
@@ -1233,7 +1233,7 @@
                       <p class="text-xs text-gray-500 mb-1">Waiting for {{containerTerm(s, true).toLowerCase()}}:</p>
                       <div class="flex flex-wrap gap-1.5">
                         <span *ngFor="let c of readiness.data.pending_containers" class="text-xs px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
-                          {{c.reference_number}} <span class="text-gray-400">({{formatStatus(c.status)}})</span>
+                          {{c.reference_number}} <span class="text-gray-400">({{formatStatus(c.status, s.transport_method)}})</span>
                         </span>
                       </div>
                     </div>
