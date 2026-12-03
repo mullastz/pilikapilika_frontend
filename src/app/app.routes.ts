@@ -11,7 +11,9 @@ const appRoutes: Routes = [
   { path: 'staff/search', loadComponent: () => import('./feature/staff-workspace/staff-workspace').then(m => m.StaffWorkspace), data: { searchMode: true }, canActivate: [staffGuard] },
   { path: 'staff/scan-qr', loadComponent: () => import('./feature/scan-qr/scan-qr').then(m => m.ScanQr), canActivate: [staffGuard] },
   { path: 'staff/invitation/:id', loadComponent: () => import('./feature/staff-invitation/staff-invitation').then(m => m.StaffInvitation) },
-  { path: 'account/team', loadComponent: () => import('./feature/agency-team/agency-team').then(m => m.AgencyTeam), canActivate: [AgentGuard] },
+  // Opened from the agency owner's "confirm staff removal" email (token in the link).
+  { path: 'agency/staff-removal/:id', loadComponent: () => import('./feature/staff-removal/staff-removal').then(m => m.StaffRemoval) },
+  { path: 'account/team',loadComponent: () => import('./feature/agency-team/agency-team').then(m => m.AgencyTeam), canActivate: [AgentGuard] },
   { path: 'account/followers', loadComponent: () => import('./feature/agency-followers/agency-followers').then(m => m.AgencyFollowers), canActivate: [AgentGuard] },
   { path: 'sign-up', loadComponent: () => import('./feature/auth/sign-up/sign-up').then(m => m.SignUp) },
   { path: 'sign-in', loadComponent: () => import('./feature/auth/sign-in/sign-in').then(m => m.SignIn) },

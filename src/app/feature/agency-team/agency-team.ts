@@ -15,6 +15,9 @@ const ACTIVITY_META: Record<string, { label: string; icon: string; tone: string 
   invitation_accepted: { label: 'Joined the team', icon: 'fa-user-check', tone: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' },
   staff_updated: { label: 'Responsibilities updated', icon: 'fa-pen', tone: 'bg-gray-100 text-gray-700 dark:bg-[#292929] dark:text-gray-300' },
   staff_disabled: { label: 'Access disabled', icon: 'fa-user-lock', tone: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
+  staff_removal_requested: { label: 'Removal requested (email sent)', icon: 'fa-envelope-circle-check', tone: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
+  staff_reassigned: { label: 'Re-assigned (new invitation sent)', icon: 'fa-user-plus', tone: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' },
+  staff_removed: { label: 'Removed from the team', icon: 'fa-user-xmark', tone: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
   confirm: { label: 'Confirmed booking', icon: 'fa-circle-check', tone: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' },
   reject: { label: 'Rejected booking', icon: 'fa-ban', tone: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
   cancel: { label: 'Cancelled parcel', icon: 'fa-xmark', tone: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300' },
@@ -37,6 +40,8 @@ export class AgencyTeam implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   readonly members = signal<StaffMember[]>([]);
+  /** Removed staff: not shown as team members, kept so their past activity can still be filtered. */
+  readonly removedMembers = signal<StaffMember[]>([]);
   readonly stages = signal<AgencyStage[]>([]);
   readonly loading = signal(true);
 
@@ -79,7 +84,12 @@ export class AgencyTeam implements OnInit {
   load(): void {
     this.loading.set(true); this.error.set('');
     this.api.team().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false))).subscribe({
-      next: response => { this.members.set(response.data.staff); this.stages.set(response.data.stages); this.loadActivity(); },
+      next: response => {
+        this.members.set(response.data.staff);
+        this.removedMembers.set(response.data.removed_staff ?? []);
+        this.stages.set(response.data.stages);
+        this.loadActivity();
+      },
       error: error => this.error.set(this.message(error)),
     });
   }
@@ -161,6 +171,14 @@ export class AgencyTeam implements OnInit {
     this.editingId.set(null); this.formError.set('');
     this.editor.set({ firstname: '', lastname: '', email: '', job_title: '', statuses: [], active: true });
   }
+  /** Re-assign a removed staff member: same email and account, new invitation, history stays linked. */
+  reassign(member: StaffMember): void {
+    this.editingId.set(null); this.formError.set('');
+    this.editor.set({
+      firstname: member.user.firstname, lastname: member.user.lastname, email: member.user.email,
+      job_title: member.job_title || '', statuses: [...member.statuses], active: true,
+    });
+  }
   edit(member: StaffMember): void {
     this.editingId.set(member.id); this.formError.set('');
     this.editor.set({ firstname: member.user.firstname, lastname: member.user.lastname, job_title: member.job_title || '', statuses: [...member.statuses], active: member.active });
@@ -199,6 +217,19 @@ export class AgencyTeam implements OnInit {
     this.saving.set(true);
     this.api.resend(member.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false))).subscribe({
       next: response => { this.showInvitation(response); this.load(); },
+      error: error => this.toast.error(this.message(error)),
+    });
+  }
+  /** True while the owner's removal-confirmation email link is still valid. */
+  removalPending(member: StaffMember): boolean {
+    return !!member.removal_expires_at && new Date(member.removal_expires_at).getTime() > Date.now();
+  }
+  /** Step 1 of removing a staff member: we email the owner; removal happens only when they confirm. */
+  requestRemoval(member: StaffMember): void {
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.api.requestRemoval(member.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false))).subscribe({
+      next: response => { this.toast.success(response.message); this.load(); },
       error: error => this.toast.error(this.message(error)),
     });
   }

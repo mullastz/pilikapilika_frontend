@@ -860,7 +860,8 @@ export class Shipping implements OnInit, OnDestroy {
     this.shipmentService.markAsAtWarehouse(shipment.id, this.warehouseQuantity()!).subscribe({
       next: (response) => {
         if (response.success) {
-          this.toastService.success(response.message || 'Shipment received at warehouse abroad');
+          if ((response as { excess_receipt?: boolean }).excess_receipt) this.toastService.warning(response.message);
+          else this.toastService.success(response.message || 'Shipment received at warehouse abroad');
           this.loadShipments();
         } else {
           this.toastService.error(response.message || 'Failed to update shipment');
@@ -1165,13 +1166,14 @@ export class Shipping implements OnInit, OnDestroy {
       case 'at_warehouse': {
         const quantity = this.warehouseQuantity();
         const expected = this.getExpectedQuantity(cfg.shipment);
-        if (quantity === null || !Number.isInteger(quantity) || quantity < 1 || quantity > expected) {
-          this.warehouseQuantityError.set(`Enter a whole number between 1 and ${expected}.`);
+        if (quantity === null || !Number.isInteger(quantity) || quantity < 1) {
+          this.warehouseQuantityError.set('Enter a whole number of at least 1.');
           return;
         }
-        if (quantity < expected && !this.warehousePartialConfirm()) {
+        // Fewer or more units than declared: show what will happen and ask once more before saving.
+        if (quantity !== expected && !this.warehousePartialConfirm()) {
           this.warehousePartialConfirm.set(true);
-          this.confirmationButtonLabel.set('Confirm Partial Receipt');
+          this.confirmationButtonLabel.set(quantity < expected ? 'Confirm Partial Receipt' : 'Accept Extra Units');
           return;
         }
         this.markAsAtWarehouse(cfg.shipment);
@@ -2173,14 +2175,7 @@ export class Shipping implements OnInit, OnDestroy {
       return;
     }
 
-    // Validate against remaining
-    const expected = this.getExpectedQuantity(shipment);
-    const received = shipment.received_quantity ?? 0;
-    const remaining = expected - received;
-    if (qty > remaining) {
-      this.addRemainingError.set(`Cannot exceed remaining quantity (${remaining})`);
-      return;
-    }
+    // More than the remaining units is allowed: the extra units are accepted and the client notified.
 
     this.addRemainingError.set('');
     this.addRemainingLoading.set(true);

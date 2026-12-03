@@ -19,7 +19,7 @@ export class StaffScannerService {
   approveByQrCode(uuid: string, quantity?: number, preview?: boolean) {
     if (preview) this.context = '';
     const id = this.qrShipments.get(uuid);
-    return this.api.post<{ success: boolean; preview?: boolean; partial_receipt?: boolean; message: string; data: { shipment: StaffShipmentDetail } }>('staff/scan-approve', {
+    return this.api.post<{ success: boolean; preview?: boolean; partial_receipt?: boolean; excess_receipt?: boolean; message: string; data: { shipment: StaffShipmentDetail } }>('staff/scan-approve', {
       qr_code_uuid: uuid, ...(preview ? { preview: true } : { received_quantity: quantity, expected_status: id ? this.snapshots.get(id)?.status : undefined }),
     }).pipe(tap(response => {
       if (response.data?.shipment) {

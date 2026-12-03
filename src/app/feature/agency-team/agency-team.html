@@ -38,14 +38,20 @@
           <article class="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 rounded-2xl p-4 sm:p-5">
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div><h2 class="font-bold text-lg">{{member.user.firstname}} {{member.user.lastname}}</h2><p class="text-sm text-gray-500 dark:text-gray-400 break-all">{{member.user.email}}</p><p class="text-sm mt-1">{{member.job_title || 'Staff member'}}</p></div>
-              <span class="rounded-full px-3 py-1 text-xs font-semibold" [ngClass]="!member.active ? 'bg-gray-100 text-gray-600' : member.accepted_at ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'">{{!member.active ? 'Access disabled' : member.accepted_at ? 'Active' : 'Invitation pending'}}</span>
+              <div class="flex flex-col items-end gap-1">
+                <span class="rounded-full px-3 py-1 text-xs font-semibold" [ngClass]="!member.active ? 'bg-gray-100 text-gray-600' : member.accepted_at ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'">{{!member.active ? 'Access disabled' : member.accepted_at ? 'Active' : 'Invitation pending'}}</span>
+                @if (removalPending(member)) {
+                  <span class="rounded-full px-3 py-1 text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300"><i class="fa-solid fa-envelope-circle-check mr-1" aria-hidden="true"></i>Removal waiting for your email confirmation</span>
+                }
+              </div>
             </div>
             <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 mt-4 mb-2">Assigned shipment statuses</p>
             <div class="flex flex-wrap gap-2">@for (status of member.statuses; track status) { <span class="text-xs px-2 py-1 rounded-lg bg-gray-100 dark:bg-[#292929]">{{stageLabel(status)}}</span> }</div>
             <!-- Mobile: Edit + Disable share one row (compact sizing); Resend wraps to its own row when shown. -->
             <div class="flex flex-wrap gap-2 sm:gap-3 border-t border-gray-100 dark:border-gray-800 pt-4 mt-4">
               <button type="button" (click)="edit(member)" [disabled]="saving()" class="flex-1 sm:flex-none min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-9 sm:min-h-10 px-2 sm:px-4 py-1.5 sm:py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-[11px] sm:text-sm font-medium whitespace-nowrap shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1a1a1a] disabled:opacity-50 disabled:cursor-not-allowed"><i class="fa-solid fa-pen shrink-0" aria-hidden="true"></i><span class="truncate">Edit Responsibilities</span></button>
-              <button type="button" (click)="setActive(member)" [disabled]="saving()" class="order-none sm:order-last flex-1 sm:flex-none min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-9 sm:min-h-10 px-2 sm:px-4 py-1.5 sm:py-2 rounded-full text-white text-[11px] sm:text-sm font-medium whitespace-nowrap shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1a1a1a] disabled:opacity-50 disabled:cursor-not-allowed" [ngClass]="member.active ? 'bg-red-500 hover:bg-red-600 focus-visible:ring-red-500' : 'bg-green-500 hover:bg-green-600 focus-visible:ring-green-500'"><i class="fa-solid shrink-0" [ngClass]="member.active ? 'fa-user-lock' : 'fa-user-check'" aria-hidden="true"></i><span class="truncate">{{member.active ? 'Disable Access' : 'Enable Access'}}</span></button>
+              <button type="button" (click)="setActive(member)" [disabled]="saving()" class="order-0 sm:order-last flex-1 sm:flex-none min-w-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-9 sm:min-h-10 px-2 sm:px-4 py-1.5 sm:py-2 rounded-full text-white text-[11px] sm:text-sm font-medium whitespace-nowrap shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1a1a1a] disabled:opacity-50 disabled:cursor-not-allowed" [ngClass]="member.active ? 'bg-red-500 hover:bg-red-600 focus-visible:ring-red-500' : 'bg-green-500 hover:bg-green-600 focus-visible:ring-green-500'"><i class="fa-solid shrink-0" [ngClass]="member.active ? 'fa-user-lock' : 'fa-user-check'" aria-hidden="true"></i><span class="truncate">{{member.active ? 'Disable Access' : 'Enable Access'}}</span></button>
+              <button type="button" (click)="requestRemoval(member)" [disabled]="saving()" [attr.aria-label]="'Remove ' + member.user.firstname + ' ' + member.user.lastname + ' from the team'" class="w-full sm:w-auto sm:order-last inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-9 sm:min-h-10 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full border border-red-500 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 text-xs sm:text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1a1a1a] disabled:opacity-50 disabled:cursor-not-allowed"><i class="fa-solid fa-user-xmark" aria-hidden="true"></i>{{ removalPending(member) ? 'Resend Removal Email' : 'Remove from Team' }}</button>
               @if (!member.accepted_at && member.active) {
                 <button type="button" (click)="resend(member)" [disabled]="saving()" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-9 sm:min-h-10 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full border border-orange-500 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20 text-xs sm:text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1a1a1a] disabled:opacity-50 disabled:cursor-not-allowed"><i class="fa-solid fa-envelope" aria-hidden="true"></i>Resend Invitation</button>
               }
@@ -55,7 +61,27 @@
           <div class="text-center bg-white dark:bg-[#1a1a1a] rounded-2xl border border-gray-200 dark:border-gray-800 p-10"><i class="fa-solid fa-users text-4xl text-orange-500 mb-4" aria-hidden="true"></i><h2 class="font-bold text-xl">Build your team</h2><p class="mt-2 text-gray-500">Add a staff member and choose their shipment statuses. Their invitation will be emailed automatically.</p></div>
         }
       </div>
-      @if (members().length) {
+      @if (removedMembers().length) {
+        <details class="group mt-6 rounded-2xl bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 p-4">
+          <summary class="flex items-center justify-between gap-2 list-none cursor-pointer text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 rounded-lg [&::-webkit-details-marker]:hidden">
+            <span><i class="fa-solid fa-user-clock text-gray-400 mr-2" aria-hidden="true"></i>Former staff ({{ removedMembers().length }})</span>
+            <i class="fa-solid fa-chevron-down text-gray-500 text-xs transition-transform group-open:rotate-180" aria-hidden="true"></i>
+          </summary>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">Removed members keep their activity history. Re-assign someone to send them a new invitation with the same email.</p>
+          <ul class="mt-3 divide-y divide-gray-100 dark:divide-gray-800">
+            @for (member of removedMembers(); track member.id) {
+              <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div class="min-w-0">
+                  <p class="font-medium text-sm">{{member.user.firstname}} {{member.user.lastname}}</p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 break-all">{{member.user.email}}{{ member.removed_at ? ' · removed ' + (member.removed_at | date:'mediumDate') : '' }}</p>
+                </div>
+                <button type="button" (click)="reassign(member)" [disabled]="saving()" class="inline-flex items-center justify-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full border border-orange-500 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"><i class="fa-solid fa-user-plus" aria-hidden="true"></i>Re-assign</button>
+              </li>
+            }
+          </ul>
+        </details>
+      }
+      @if (members().length || removedMembers().length) {
         <section class="mt-8" aria-labelledby="team-activity-title">
           <div class="flex flex-wrap items-end justify-between gap-2 mb-4">
             <div>
@@ -72,6 +98,7 @@
                 <select name="staff_id" [(ngModel)]="filters.staff_id" (ngModelChange)="applyFilters()" class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm">
                   <option value="">All members</option>
                   @for (member of members(); track member.id) { <option [value]="member.id">{{member.user.firstname}} {{member.user.lastname}}{{member.job_title ? ' · ' + member.job_title : ''}}</option> }
+                  @for (member of removedMembers(); track member.id) { <option [value]="member.id">{{member.user.firstname}} {{member.user.lastname}} (removed)</option> }
                 </select>
               </label>
               <label class="block text-xs font-medium text-gray-600 dark:text-gray-300">Responsibility (shipment status)
@@ -148,7 +175,7 @@
                         }
                         <dl class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
                           @if (entry.shipment) {
-                            <div class="min-w-0"><dt class="inline text-gray-400">Parcel: </dt><dd class="inline break-words">{{entry.shipment.title || 'Untitled parcel'}}@if (entry.shipment.tracking_number) { <span class="font-mono text-gray-500"> · {{entry.shipment.tracking_number}}</span> }</dd></div>
+                            <div class="min-w-0"><dt class="inline text-gray-400">Parcel: </dt><dd class="inline wrap-break-word">{{entry.shipment.title || 'Untitled parcel'}}@if (entry.shipment.tracking_number) { <span class="font-mono text-gray-500"> · {{entry.shipment.tracking_number}}</span> }</dd></div>
                           }
                           @if (entry.details.quantity !== null) {
                             <div><dt class="inline text-gray-400">Quantity: </dt><dd class="inline">{{entry.details.quantity}}</dd></div>
@@ -186,7 +213,7 @@
   </main>
 </div>
 @if (editor(); as form) {
-  <div class="fixed inset-0 z-[150] bg-black/60 p-4 flex items-center justify-center">
+  <div class="fixed inset-0 z-150 bg-black/60 p-4 flex items-center justify-center">
     <form (ngSubmit)="save()" class="bg-white dark:bg-[#1a1a1a] text-gray-900 dark:text-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 sm:p-7">
       <div class="flex items-center justify-between gap-3 mb-5">
         <h2 class="text-xl font-bold">{{editingId() ? 'Edit staff responsibilities' : 'Invite staff member'}}</h2>
@@ -197,7 +224,7 @@
           <label class="block text-sm">First name<input name="firstname" [(ngModel)]="form.firstname" required maxlength="100" class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#222]" /></label>
           <label class="block text-sm">Last name<input name="lastname" [(ngModel)]="form.lastname" required maxlength="100" class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#222]" /></label>
         </div>
-        @if (!editingId()) { <label class="block text-sm">Staff email<input name="email" type="email" [(ngModel)]="form.email" required maxlength="255" class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#222]" /><span class="text-xs text-gray-500">Use a dedicated staff email that is not already registered.</span></label> }
+        @if (!editingId()) { <label class="block text-sm">Staff email<input name="email" type="email" [(ngModel)]="form.email" required maxlength="255" class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#222]" /><span class="text-xs text-gray-500">Use a dedicated staff email that is not already registered. Someone you removed earlier can be re-assigned with their old email.</span></label> }
         <label class="block text-sm">Job title (optional)<input name="job_title" [(ngModel)]="form.job_title" maxlength="120" placeholder="For example, warehouse coordinator" class="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-[#222]" /></label>
         <div><div class="flex flex-wrap items-center justify-between gap-3 mb-2"><h3 class="font-semibold">Shipment statuses this person handles</h3><button type="button" (click)="selectAll()" class="inline-flex items-center justify-center gap-2 shrink-0 min-h-10 px-4 py-2 rounded-full border border-orange-500 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1a1a1a] disabled:opacity-50 disabled:cursor-not-allowed"><i class="fa-solid fa-check-double" aria-hidden="true"></i>Select all</button></div><p class="text-sm text-gray-500 dark:text-gray-400 mb-3">Choose the statuses this person may move parcels into. Parcels waiting for those tasks appear automatically: Half Loaded or Loading includes parcels ready at the warehouse, without granting warehouse receipt duties. A warehouse receipt assignment alone does not allow loading. Select both partial and complete statuses if this person handles both. You can change assignments at any time.</p>
           <div class="grid sm:grid-cols-2 gap-2">

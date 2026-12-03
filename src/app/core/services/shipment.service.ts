@@ -29,6 +29,8 @@ export interface Shipment {
   agent_delivered_at?: string;
   user_delivered_at?: string;
   received_quantity?: number;
+  /** Quantity the client originally declared, kept once the received count replaced it. */
+  declared_quantity?: number | null;
   quantity_adjusted?: boolean;
   client_confirmed_at?: string;
   client_confirmed_by?: string;

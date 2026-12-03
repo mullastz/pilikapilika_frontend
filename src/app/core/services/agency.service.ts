@@ -17,6 +17,10 @@ export interface AgencyStage { status: string; label: string; }
 export interface StaffMember {
   id: string; job_title: string | null; statuses: string[]; active: boolean;
   accepted_at: string | null; invitation_expires_at: string | null;
+  /** Set while a removal confirmation email is waiting for the owner. */
+  removal_expires_at?: string | null;
+  /** Set once removed; removed staff stay listed only for team activity history. */
+  removed_at?: string | null;
   user: { id: number; uuid?: string; firstname: string; lastname: string; email: string };
 }
 export interface StaffEditor {
@@ -45,7 +49,7 @@ export interface StaffTask {
   container_managed: boolean;
   id: string; title: string | null; tracking_number: string; external_tracking_number: string | null;
   status: string; transport_method: string | null; pickup_address: string; destination_address: string; agent_address: string | null;
-  received_quantity: number | null; expected_quantity: number; loaded_quantity: number; quantity_adjusted: boolean; client_confirmed_at: string | null;
+  received_quantity: number | null; declared_quantity?: number | null; expected_quantity: number; loaded_quantity: number; quantity_adjusted: boolean; client_confirmed_at: string | null;
   customer: { firstname: string; lastname: string; phone: string | null } | null;
   products: { product_name?: string; name?: string; quantity?: number; qr_code_uuid?: string }[];
   containers: TaskContainer[]; actions: string[]; updated_at: string;
@@ -65,7 +69,13 @@ export interface StaffAction {
 @Injectable({ providedIn: 'root' })
 export class AgencyService {
   private readonly api = inject(ApiService);
-  team() { return this.api.get<{ data: { staff: StaffMember[]; stages: AgencyStage[]; activity: AgencyActivity[] } }>('agency/staff'); }
+  team() { return this.api.get<{ data: { staff: StaffMember[]; removed_staff?: StaffMember[]; stages: AgencyStage[]; activity: AgencyActivity[] } }>('agency/staff'); }
+  /** Emails the agency owner a confirmation link; the staff member is removed only after they confirm. */
+  requestRemoval(id: string) { return this.api.post<{ message: string; data: { staff: StaffMember } }>(`agency/staff/${encodeURIComponent(id)}/removal`, {}); }
+  removalDetails(id: string, token: string) {
+    return this.api.get<{ data: { staff_name: string; staff_email: string; job_title: string | null; agency_name: string } }>(`staff/removals/${encodeURIComponent(id)}`, { token });
+  }
+  confirmRemoval(id: string, token: string) { return this.api.post<{ message: string }>(`staff/removals/${encodeURIComponent(id)}/confirm`, { token }); }
   teamActivity(filters: TeamActivityFilters, page = 1) {
     const params: Record<string, string> = { page: String(page), per_page: '20' };
     for (const [key, value] of Object.entries(filters)) if (value) params[key] = value;

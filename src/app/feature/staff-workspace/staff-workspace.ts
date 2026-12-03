@@ -225,15 +225,30 @@ export class StaffWorkspace implements OnInit, OnDestroy {
     const complete = this.operation() === 'load' ? 'loading_container' : 'at_warehouse';
     return Math.max(0, this.remainingQuantity() - (this.hasStage(complete) ? 0 : 1));
   }
+  /** Receiving more units than declared is allowed when the result (At Warehouse) is one of this staff member's stages. */
+  canReceiveExtra(): boolean {
+    return ['receive', 'add_received'].includes(this.operation()) && this.hasStage('at_warehouse');
+  }
+  /** Units above the declared/remaining amount in the current entry (0 when none). */
+  extraUnits(): number {
+    return this.canReceiveExtra() && this.quantity !== null ? Math.max(0, this.quantity - this.remainingQuantity()) : 0;
+  }
   needsQuantity(): boolean { return ['receive', 'add_received', 'load'].includes(this.operation()); }
   needsContainer(): boolean { return this.operation() === 'load'; }
   submit(): void {
     const task = this.selectedTask(); if (!task || this.saving()) return;
     const action: StaffAction = { action: this.operation(), expected_status: task.status };
     if (this.needsQuantity()) {
-      if (this.quantity === null || !Number.isInteger(this.quantity) || this.quantity < this.minQuantity() || this.quantity > this.maxQuantity()) { this.operationError.set(`Enter a whole number between ${this.minQuantity()} and ${this.maxQuantity()}.`); return; }
+      const withinMax = this.canReceiveExtra() || this.quantity === null || this.quantity <= this.maxQuantity();
+      if (this.quantity === null || !Number.isInteger(this.quantity) || this.quantity < this.minQuantity() || !withinMax) {
+        this.operationError.set(this.canReceiveExtra() ? `Enter a whole number of at least ${this.minQuantity()}.` : `Enter a whole number between ${this.minQuantity()} and ${this.maxQuantity()}.`); return;
+      }
       if (action.action === 'receive' && this.quantity < task.expected_quantity && !this.warehousePartialConfirm()) {
         this.warehousePartialConfirm.set(true); this.confirmationButtonLabel.set('Confirm Partial Receipt'); return;
+      }
+      // More than declared: show the agent what will happen and ask once more before saving.
+      if (this.extraUnits() > 0 && !this.warehousePartialConfirm()) {
+        this.warehousePartialConfirm.set(true); this.confirmationButtonLabel.set('Accept Extra Units'); return;
       }
       if (action.action === 'receive') action.received_quantity = this.quantity;
       else if (action.action === 'add_received') action.additional_quantity = this.quantity;

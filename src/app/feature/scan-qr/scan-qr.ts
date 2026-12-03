@@ -14,7 +14,7 @@ import { StaffContainers } from '../../shared/components/staff-containers/staff-
 import { MenuBarService } from '../../core/services/menu-bar.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-type ScanState = 'idle' | 'scanning' | 'quantity_input' | 'partial_confirm' | 'add_remaining' | 'container_picker' | 'load_quantity_input' | 'container_detail' | 'processing' | 'success' | 'info' | 'error';
+type ScanState = 'idle' | 'scanning' | 'quantity_input' | 'partial_confirm' | 'excess_confirm' | 'add_remaining' | 'container_picker' | 'load_quantity_input' | 'container_detail' | 'processing' | 'success' | 'info' | 'error';
 
 interface ShipmentDistributionState {
   loading: boolean;
@@ -430,10 +430,6 @@ export class ScanQr implements OnInit, OnDestroy {
     }
 
     const expected = this.expectedQuantity();
-    if (expected !== null && qty > expected) {
-      this.quantityError.set(`Quantity cannot exceed the expected quantity of ${expected}.`);
-      return;
-    }
     if (this.staffMode && expected !== null && !this.staffScanner.canReach(qty < expected ? 'partially_received' : 'at_warehouse')) {
       this.quantityError.set('This receipt would move the parcel outside your assigned statuses. Ask your agency owner to update your assignment.');
       return;
@@ -449,6 +445,12 @@ export class ScanQr implements OnInit, OnDestroy {
       this.state.set('partial_confirm');
       return;
     }
+    if (expected !== null && qty > expected) {
+      // More than the client declared: ask the agent to accept the extra units first.
+      this.partialReceiptData.set({ expected, received: qty, remaining: 0, shipment: null });
+      this.state.set('excess_confirm');
+      return;
+    }
 
     this.quantityError.set('');
     this.state.set('processing');
@@ -459,7 +461,7 @@ export class ScanQr implements OnInit, OnDestroy {
   private doApproveByQrCode(uuid: string, qty: number): void {
     this.shipmentService.approveByQrCode(uuid, qty).subscribe({
       next: (response) => {
-        if (response.success && (response as any).partial_receipt) {
+        if (response.success && ((response as any).partial_receipt || (response as any).excess_receipt)) {
           this.resultShipment.set(response.data?.shipment ?? null);
           this.state.set('success');
           this.toastService.warning(response.message);
@@ -600,10 +602,6 @@ export class ScanQr implements OnInit, OnDestroy {
     const qty = this.addRemainingQuantity();
     if (!data || qty === null || qty === undefined || qty < 1 || isNaN(qty)) {
       this.addRemainingError.set('Please enter a valid quantity (1 or more)');
-      return;
-    }
-    if (qty > data.remaining) {
-      this.addRemainingError.set(`Cannot exceed remaining quantity (${data.remaining})`);
       return;
     }
     if (!Number.isInteger(qty)) { this.addRemainingError.set('Enter a whole number of units.'); return; }

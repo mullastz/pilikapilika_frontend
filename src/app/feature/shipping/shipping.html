@@ -275,9 +275,14 @@
                                 <i class="fa-solid fa-boxes-stacked mt-0.5 shrink-0"></i>
                                 <span>
                                     <strong>Received Quantity:</strong> {{ shipment.received_quantity }}
-                                    <span *ngIf="shipment.products && shipment.products.length > 0 && shipment.products[0]?.quantity">
-                                        (Expected: {{ shipment.products[0].quantity }})
+                                    <span *ngIf="shipment.declared_quantity && shipment.declared_quantity !== shipment.received_quantity; else expectedQty">
+                                        (Declared: {{ shipment.declared_quantity }})
                                     </span>
+                                    <ng-template #expectedQty>
+                                        <span *ngIf="shipment.products && shipment.products.length > 0 && shipment.products[0]?.quantity">
+                                            (Expected: {{ shipment.products[0].quantity }})
+                                        </span>
+                                    </ng-template>
                                 </span>
                             </p>
                         </div>
@@ -632,11 +637,13 @@
         <div class="mb-5 space-y-3">
           <p class="text-sm dark:text-gray-300">Expected: <strong>{{getExpectedQuantity(confirmModalConfig().shipment!)}} units</strong></p>
           <label for="warehouse-received-quantity" class="block text-sm font-medium dark:text-white">Quantity received</label>
-          <input id="warehouse-received-quantity" type="number" min="1" step="1" [max]="getExpectedQuantity(confirmModalConfig().shipment!)"
+          <input id="warehouse-received-quantity" type="number" min="1" step="1"
             [ngModel]="warehouseQuantity()" (ngModelChange)="warehouseQuantity.set($event); warehouseQuantityError.set(''); warehousePartialConfirm.set(false); confirmationButtonLabel.set('Confirm')"
             class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-[#222] dark:text-white" />
           @if (warehouseQuantityError()) { <p class="text-sm text-red-500" role="alert">{{warehouseQuantityError()}}</p> }
-          @if (warehousePartialConfirm()) {
+          @if (warehousePartialConfirm() && (warehouseQuantity() ?? 0) > getExpectedQuantity(confirmModalConfig().shipment!)) {
+            <p class="text-sm text-blue-700 dark:text-blue-300" role="alert">{{warehouseQuantity()}} units received, {{(warehouseQuantity() ?? 0) - getExpectedQuantity(confirmModalConfig().shipment!)}} more than the {{getExpectedQuantity(confirmModalConfig().shipment!)}} the client declared. The extra units will be accepted, the shipment continues with {{warehouseQuantity()}} units and the client is notified.</p>
+          } @else if (warehousePartialConfirm()) {
             <p class="text-sm text-amber-700 dark:text-amber-400" role="alert">Only {{warehouseQuantity()}} of {{getExpectedQuantity(confirmModalConfig().shipment!)}} units received. The shipment will be marked Partially Received and the client notified. Loading stays blocked until the client confirms or the remaining units arrive.</p>
           }
         </div>
@@ -2026,11 +2033,13 @@
               [value]="addRemainingQuantityInput() ?? ''"
               (input)="onAddRemainingInput($event)"
               min="1"
-              [max]="getExpectedQuantity(ars) - (ars.received_quantity || 0)"
               placeholder="Enter additional quantity"
               class="w-full px-3 py-2.5 bg-white dark:bg-[#222] border border-gray-200 dark:border-gray-700 rounded-lg text-sm dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
             />
             <p *ngIf="addRemainingError()" class="text-red-500 text-xs mt-1">{{ addRemainingError() }}</p>
+            <p *ngIf="(addRemainingQuantityInput() ?? 0) > getExpectedQuantity(ars) - (ars.received_quantity || 0)" class="text-blue-600 dark:text-blue-300 text-xs mt-1">
+              <i class="fa-solid fa-circle-info mr-1"></i>That is {{ (addRemainingQuantityInput() ?? 0) - (getExpectedQuantity(ars) - (ars.received_quantity || 0)) }} more than declared. The extra units will be accepted and the client notified.
+            </p>
           </div>
         </ng-container>
       </div>

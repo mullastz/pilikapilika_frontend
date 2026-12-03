@@ -39,7 +39,10 @@ export const authInterceptor: HttpInterceptorFn = (
         // Token expired or invalid
         localStorage.removeItem('auth_token');
         localStorage.removeItem('user');
-        router.navigate(['/sign-in']);
+        // Come back to this page after signing in (e.g. a shipment link opened from an email).
+        const here = window.location.pathname + window.location.search;
+        const keepPage = here !== '/' && !/^\/(sign-in|sign-up|choose-role)\b/.test(here);
+        router.navigate(['/sign-in'], keepPage ? { queryParams: { returnUrl: here } } : {});
       }
       return throwError(() => error);
     })
