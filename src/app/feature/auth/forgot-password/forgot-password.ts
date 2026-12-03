@@ -44,7 +44,7 @@ export class ForgotPassword {
       next: (response) => {
         this.isLoading.set(false);
         this.emailSent.set(true);
-        this.toastService.success('Password reset email sent! Please check your inbox.');
+        this.toastService.success(response?.message || "If an account exists for that email, we've sent a password reset link.");
       },
       error: (err) => {
         this.isLoading.set(false);

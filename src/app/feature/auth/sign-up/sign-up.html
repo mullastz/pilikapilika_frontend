@@ -1,132 +1,132 @@
-<!-- Mobile view -->
+<!-- ====================== MOBILE VIEW ====================== -->
 <div class="min-h-screen lg:hidden bg-cover bg-center bg-no-repeat relative"
      style="background-image: url('assets/landingpage_images/signup image for mobile.webp');">
 
-  <!-- Main content -->
   <div class="relative z-10 min-h-screen flex flex-col">
-
-    <!-- Top bar with back button (mobile only visible) -->
-    <div class="p-4 md:hidden">
-      <button (click)="goBack()" 
-              class="text-white hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-primary rounded-full p-2">
-        <i class="fa-solid fa-arrow-left text-2xl"></i>
+    <!-- Top bar with back button -->
+    <div class="p-4">
+      <button (click)="goBack()" class="text-white hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-primary rounded-full p-2">
+        <i class="fa-solid fa-arrow-left text-xl"></i>
       </button>
-
-      <h1 class="text-3xl mt-5 font-bold text-white dark:text-white mb-4">
-        Create Your Account
-      </h1>
-      <p class="text-white/90 text-sm">Quick registration - complete your profile later</p>
+      <p class="text-sm mt-1 font-medium text-white">
+        Create your account
+      </p>
+      <p class="text-white/80 text-xs">Quick registration - complete your profile later</p>
     </div>
 
-    <!-- Spacer to push card to bottom -->
+    <!-- Spacer -->
     <div class="grow"></div>
 
-    <!-- Signup Card -->
-    <div class="bg-white dark:bg-[#0a0a0a] rounded-t-3xl px-6 pt-8 pb-10 shadow-2xl overflow-y-auto">
+    <!-- Sign Up Card -->
+    <div class="bg-white dark:bg-[#0a0a0a] rounded-t-3xl px-6 pt-5 pb-5 shadow-2xl">
+      <app-google-sign-in-button text="signup_with" />
 
-      <form [formGroup]="signupForm" (ngSubmit)="onSubmit()" class="space-y-4">
+      <form [formGroup]="signupForm" (ngSubmit)="onSubmit()" class="space-y-3">
 
         <!-- Email -->
-        <div class="relative">
-          <label class="block text-sm font-medium text-[#FF7800] dark:text-[#FF7800] mb-1">Email</label>
+        <div>
+          <label class="block text-xs font-medium text-[#FF7800] mb-1">Email</label>
           <div class="relative">
-            <i class="fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
-            <input formControlName="email" type="email"
-                   class="w-full pl-12 pr-4 py-3 bg-gray-50 dark:text-white dark:bg-[#0a0a0a] border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-1 focus:ring-primary focus:border-primary outline-none"
+            <i class="fa-solid fa-user text-sm absolute left-3.5 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
+            <input formControlName="email" type="email" autocomplete="email"
+                   class="w-full pl-10 pr-4 py-2 text-sm bg-gray-50 dark:bg-[#0a0a0a] dark:text-white border border-gray-300 dark:border-gray-600 rounded-lg
+                          focus:ring-1 focus:ring-primary focus:border-primary outline-none transition-all
+                          placeholder-gray-400 dark:placeholder-gray-500"
                    placeholder="you@example.com" />
           </div>
           @if (f['email'].touched && f['email'].hasError('required')) {
-            <p class="mt-1 text-sm text-red-600">Email is required</p>
+            <p class="mt-1 text-xs text-red-600">Email is required</p>
           }
           @if (f['email'].touched && f['email'].hasError('email')) {
-            <p class="mt-1 text-sm text-red-600">Please enter a valid email</p>
+            <p class="mt-1 text-xs text-red-600">Please enter a valid email</p>
           }
         </div>
 
         <!-- Password -->
-        <div class="relative">
-          <label class="block text-sm font-medium text-[#FF7800] dark:text-[#FF7800] mb-1">Password</label>
+        <div>
+          <label class="block text-xs font-medium text-[#FF7800] mb-1">Password</label>
           <div class="relative">
-            <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
-            <input [type]="showPassword() ? 'text' : 'password'" formControlName="password"
-                   class="w-full pl-12 pr-12 py-3 bg-gray-50 dark:text-white dark:bg-[#0a0a0a] border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-1 focus:ring-primary focus:border-primary outline-none"
+            <i class="fa-solid fa-lock text-sm absolute left-3.5 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
+            <input [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="new-password"
+                   class="w-full pl-10 pr-10 py-2 text-sm bg-gray-50 dark:bg-[#0a0a0a] dark:text-white border border-gray-300 dark:border-gray-600 rounded-lg
+                          focus:ring-1 focus:ring-primary focus:border-primary outline-none transition-all
+                          placeholder-gray-400 dark:placeholder-gray-500"
                    placeholder="••••••••" />
             <button type="button" (click)="togglePasswordVisibility('password')"
-                    class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700">
+                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
               <i class="fa-solid" [ngClass]="showPassword() ? 'fa-eye' : 'fa-eye-slash'"></i>
             </button>
           </div>
           @if (f['password'].touched && f['password'].hasError('required')) {
-            <p class="mt-1 text-sm text-red-600">Password is required</p>
+            <p class="mt-1 text-xs text-red-600">Password is required</p>
           }
           @if (f['password'].touched && f['password'].hasError('minlength')) {
-            <p class="mt-1 text-sm text-red-600">Password must be at least 8 characters</p>
+            <p class="mt-1 text-xs text-red-600">Password must be at least 8 characters</p>
           }
         </div>
 
         <!-- Confirm Password -->
-        <div class="relative">
-          <label class="block text-sm font-medium text-[#FF7800] dark:text-[#FF7800] mb-1">Confirm Password</label>
+        <div>
+          <label class="block text-xs font-medium text-[#FF7800] mb-1">Confirm Password</label>
           <div class="relative">
-            <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
-            <input [type]="showConfirmPassword() ? 'text' : 'password'" formControlName="confirmPassword"
-                   class="w-full pl-12 pr-12 py-3 bg-gray-50 dark:text-white dark:bg-[#0a0a0a] border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-1 focus:ring-primary focus:border-primary outline-none"
+            <i class="fa-solid fa-lock text-sm absolute left-3.5 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
+            <input [type]="showConfirmPassword() ? 'text' : 'password'" formControlName="confirmPassword" autocomplete="new-password"
+                   class="w-full pl-10 pr-10 py-2 text-sm bg-gray-50 dark:bg-[#0a0a0a] dark:text-white border border-gray-300 dark:border-gray-600 rounded-lg
+                          focus:ring-1 focus:ring-primary focus:border-primary outline-none transition-all
+                          placeholder-gray-400 dark:placeholder-gray-500"
                    placeholder="••••••••" />
             <button type="button" (click)="togglePasswordVisibility('confirm')"
-                    class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700">
+                    class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
               <i class="fa-solid" [ngClass]="showConfirmPassword() ? 'fa-eye' : 'fa-eye-slash'"></i>
             </button>
           </div>
           @if (signupForm.hasError('mismatch') && (f['confirmPassword'].touched || f['password'].touched)) {
-            <p class="mt-1 text-sm text-red-600">Passwords do not match</p>
+            <p class="mt-1 text-xs text-red-600">Passwords do not match</p>
           }
         </div>
 
         <!-- User Type Radio -->
-        <div class="flex justify-between gap-4 pt-2">
+        <div class="flex justify-between gap-4">
           <label class="flex-1 flex items-center justify-center gap-2 cursor-pointer">
             <input type="radio" formControlName="userType" value="client" class="hidden" />
-            <div class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center transition-all"
+            <div class="w-4 h-4 rounded-full border-2 border-gray-300 flex items-center justify-center transition-all"
                  [ngClass]="{'border-[#FF7800] bg-[#FF7800]': f['userType'].value === 'client'}">
-              <div class="w-2.5 h-2.5 rounded-full bg-white" *ngIf="f['userType'].value === 'client'"></div>
+              <div class="w-2 h-2 rounded-full bg-white" *ngIf="f['userType'].value === 'client'"></div>
             </div>
-            <span class="text-gray-700 dark:text-gray-300 font-medium">Client</span>
+            <span class="text-sm text-gray-700 dark:text-gray-300 font-medium">Client</span>
           </label>
 
           <label class="flex-1 flex items-center justify-center gap-2 cursor-pointer">
             <input type="radio" formControlName="userType" value="agent" class="hidden" />
-            <div class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center transition-all"
+            <div class="w-4 h-4 rounded-full border-2 border-gray-300 flex items-center justify-center transition-all"
                  [ngClass]="{'border-[#FF7800] bg-[#FF7800]': f['userType'].value === 'agent'}">
-              <div class="w-2.5 h-2.5 rounded-full bg-white" *ngIf="f['userType'].value === 'agent'"></div>
+              <div class="w-2 h-2 rounded-full bg-white" *ngIf="f['userType'].value === 'agent'"></div>
             </div>
-            <span class="text-gray-700 dark:text-gray-300 font-medium">Agent</span>
+            <span class="text-sm text-gray-700 dark:text-gray-300 font-medium">Agent</span>
           </label>
         </div>
 
         <!-- Submit Button -->
         <button type="submit" [disabled]="signupForm.invalid || isLoading()"
-                class="w-full py-4 px-6 bg-[#FF7800] text-white font-semibold rounded-full disabled:cursor-not-allowed flex items-center justify-center gap-3 mt-4">
+                class="w-full py-2.5 px-6 text-sm bg-[#FF7800] text-white font-semibold rounded-full
+                       hover:bg-orange-600 transition-all disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
           <span *ngIf="!isLoading()">Sign Up</span>
           <span *ngIf="isLoading()">Creating account...</span>
-          <i class="fa-solid fa-arrow-right" *ngIf="!isLoading()"></i>
         </button>
 
       </form>
 
-      <!-- Already have account -->
-      <div class="text-center mt-6 text-sm text-gray-600 dark:text-gray-400">
+      <!-- Already have an account? -->
+      <div class="text-center mt-4 text-xs text-gray-600 dark:text-gray-400">
         Already have an account?
         <a routerLink="/sign-in" class="text-[#FF7800] underline font-medium ml-1">Sign In</a>
       </div>
-
     </div>
-
   </div>
 </div>
 
-
-<!-- Desktop view -->
-<div class="hidden lg:block relative w-full h-screen overflow-hidden bg-white dark:bg-[#0a0a0a]">
+<!-- ====================== DESKTOP VIEW ====================== -->
+<div class="hidden lg:block relative h-screen overflow-hidden bg-white dark:bg-[#0a0a0a]">
 
   <!-- Left side background -->
   <div class="absolute inset-0 w-1/2 h-screen overflow-hidden">
@@ -144,140 +144,138 @@
         <div class="absolute inset-0 bg-cover bg-center bg-no-repeat clip-signup-card rounded-3xl"
              style="background-image: url('assets/landingpage_images/logistics.webp');">
 
-          <button (click)="goBack()" class="relative z-20 text-white hover:text-gray-200 transition-colors p-4 cursor-pointer">
-            <i class="fa-solid fa-arrow-left text-2xl"></i>
+          <button (click)="goBack()"
+                  class="relative z-20 text-white hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-primary rounded-full p-3 cursor-pointer">
+            <i class="fa-solid fa-arrow-left text-xl"></i>
           </button>
 
           <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-8 z-10">
-            <h2 class="text-white text-3xl font-semibold mb-6">Already have an account?</h2>
-            <button routerLink="/sign-in" class="bg-orange-500 text-white px-8 py-2.5 rounded-full hover:scale-105 transition shadow">
+            <h2 class="text-white text-2xl font-semibold tracking-tight mb-5">Already have an account?</h2>
+            <button routerLink="/sign-in"
+                    class="bg-orange-500 text-white text-sm px-10 py-2 rounded-full hover:scale-105 transition shadow cursor-pointer">
               Sign In
             </button>
           </div>
 
           <div class="absolute bottom-8 left-5 z-10 text-white">
-            <h3 class="text-lg font-medium mb-3">Get in touch with us</h3>
-            <div class="flex gap-4 text-2xl">
-              <i class="fa-brands fa-facebook hover:text-[#FF7800] cursor-pointer"></i>
-              <i class="fa-brands fa-twitter hover:text-[#FF7800] cursor-pointer"></i>
-              <i class="fa-brands fa-instagram hover:text-[#FF7800] cursor-pointer"></i>
-              <i class="fa-brands fa-linkedin hover:text-[#FF7800] cursor-pointer"></i>
+            <h3 class="text-base font-lobster font-medium mb-2">Get in touch with us</h3>
+            <div class="flex gap-4 text-xl">
+              <i class="fa-brands fa-facebook hover:text-[#FF7800] cursor-pointer transition-colors"></i>
+              <i class="fa-brands fa-twitter hover:text-[#FF7800] cursor-pointer transition-colors"></i>
+              <i class="fa-brands fa-instagram hover:text-[#FF7800] cursor-pointer transition-colors"></i>
+              <i class="fa-brands fa-linkedin hover:text-[#FF7800] cursor-pointer transition-colors"></i>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Right side - Form -->
-      <div class="w-1/2 bg-white dark:bg-[#0a0a0a] flex flex-col h-full">
-        <div class="flex-1 flex flex-col px-12 xl:px-16 py-5 overflow-y-auto">
+      <!-- Right side - Sign Up Form -->
+      <div class="w-1/2 bg-white dark:bg-[#0a0a0a] flex flex-col">
+        <div class="flex-1 px-14 xl:px-20 py-5 overflow-y-auto">
 
           <!-- Logo -->
-          <div class="mb-6">
-            <h1 class="text-4xl font-bold text-[#FF7800]">Pilika Pilika</h1>
-          </div>
+          <h1 class="text-xl font-lobster font-bold text-[#FF7800]">Pilika Pilika</h1>
 
           <!-- Heading -->
-          <h2 class="text-3xl font-semibold text-gray-900 dark:text-white mb-2">Create Your Account</h2>
-          <p class="text-gray-500 dark:text-gray-400 mb-6">Quick registration - complete your profile later</p>
+          <p class="text-xs text-gray-600 dark:text-gray-400 mb-4">Create your account &middot; complete your profile later</p>
 
-          <form [formGroup]="signupForm" (ngSubmit)="onSubmit()" class="space-y-4 flex-1">
+          <app-google-sign-in-button text="signup_with" />
+
+          <form [formGroup]="signupForm" (ngSubmit)="onSubmit()" class="space-y-2.5">
 
             <!-- Email -->
-            <div class="relative">
-              <label class="block text-sm font-medium text-[#FF7800] mb-1">Email</label>
+            <div>
+              <label class="block text-xs font-medium text-[#FF7800] mb-1">Email</label>
               <div class="relative">
-                <i class="fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
-                <input formControlName="email" type="email"
-                       class="w-full pl-12 pr-4 py-3 bg-gray-50 dark:bg-[#0a0a0a] dark:text-white border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-1 focus:ring-primary outline-none"
+                <i class="fa-solid fa-user text-sm absolute left-3.5 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
+                <input formControlName="email" type="email" autocomplete="email"
+                       class="w-full pl-10 pr-4 py-2 text-sm bg-gray-100 dark:bg-gray-800 dark:text-white border border-gray-300 dark:border-gray-700 rounded-xl focus:border-[#FF7800] outline-none transition-all"
                        placeholder="you@example.com" />
               </div>
               @if (f['email'].touched && f['email'].hasError('required')) {
-                <p class="mt-1 text-sm text-red-600">Email is required</p>
+                <p class="mt-1 text-xs text-red-600">Email is required</p>
               }
               @if (f['email'].touched && f['email'].hasError('email')) {
-                <p class="mt-1 text-sm text-red-600">Invalid email</p>
+                <p class="mt-1 text-xs text-red-600">Please enter a valid email</p>
               }
             </div>
 
             <!-- Password -->
-            <div class="relative">
-              <label class="block text-sm font-medium text-[#FF7800] mb-1">Password</label>
+            <div>
+              <label class="block text-xs font-medium text-[#FF7800] mb-1">Password</label>
               <div class="relative">
-                <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
-                <input [type]="showPassword() ? 'text' : 'password'" formControlName="password"
-                       class="w-full pl-12 pr-12 py-3 bg-gray-50 dark:bg-[#0a0a0a] dark:text-white border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-1 focus:ring-primary outline-none"
+                <i class="fa-solid fa-lock text-sm absolute left-3.5 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
+                <input [type]="showPassword() ? 'text' : 'password'" formControlName="password" autocomplete="new-password"
+                       class="w-full pl-10 pr-10 py-2 text-sm bg-gray-100 dark:bg-gray-800 dark:text-white border border-gray-300 dark:border-gray-700 rounded-xl focus:border-[#FF7800] outline-none transition-all"
                        placeholder="••••••••" />
                 <button type="button" (click)="togglePasswordVisibility('password')"
-                        class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700">
+                        class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
                   <i class="fa-solid" [ngClass]="showPassword() ? 'fa-eye' : 'fa-eye-slash'"></i>
                 </button>
               </div>
               @if (f['password'].touched && f['password'].hasError('required')) {
-                <p class="mt-1 text-sm text-red-600">Password is required</p>
+                <p class="mt-1 text-xs text-red-600">Password is required</p>
               }
               @if (f['password'].touched && f['password'].hasError('minlength')) {
-                <p class="mt-1 text-sm text-red-600">Min 8 characters</p>
+                <p class="mt-1 text-xs text-red-600">Password must be at least 8 characters</p>
               }
             </div>
 
             <!-- Confirm Password -->
-            <div class="relative">
-              <label class="block text-sm font-medium text-[#FF7800] mb-1">Confirm Password</label>
+            <div>
+              <label class="block text-xs font-medium text-[#FF7800] mb-1">Confirm Password</label>
               <div class="relative">
-                <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
-                <input [type]="showConfirmPassword() ? 'text' : 'password'" formControlName="confirmPassword"
-                       class="w-full pl-12 pr-12 py-3 bg-gray-50 dark:bg-[#0a0a0a] dark:text-white border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-1 focus:ring-primary outline-none"
+                <i class="fa-solid fa-lock text-sm absolute left-3.5 top-1/2 -translate-y-1/2 text-[#FF7800]"></i>
+                <input [type]="showConfirmPassword() ? 'text' : 'password'" formControlName="confirmPassword" autocomplete="new-password"
+                       class="w-full pl-10 pr-10 py-2 text-sm bg-gray-100 dark:bg-gray-800 dark:text-white border border-gray-300 dark:border-gray-700 rounded-xl focus:border-[#FF7800] outline-none transition-all"
                        placeholder="••••••••" />
                 <button type="button" (click)="togglePasswordVisibility('confirm')"
-                        class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700">
+                        class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
                   <i class="fa-solid" [ngClass]="showConfirmPassword() ? 'fa-eye' : 'fa-eye-slash'"></i>
                 </button>
               </div>
               @if (signupForm.hasError('mismatch') && (f['confirmPassword'].touched || f['password'].touched)) {
-                <p class="mt-1 text-sm text-red-600">Passwords do not match</p>
+                <p class="mt-1 text-xs text-red-600">Passwords do not match</p>
               }
             </div>
 
             <!-- User Type Radio -->
-            <div class="flex justify-between gap-8 pt-2">
-              <label class="flex-1 flex items-center justify-center gap-3 cursor-pointer">
+            <div class="flex justify-between gap-8">
+              <label class="flex-1 flex items-center justify-center gap-2 cursor-pointer">
                 <input type="radio" formControlName="userType" value="client" class="hidden" />
-                <div class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center transition-all"
+                <div class="w-4 h-4 rounded-full border-2 border-gray-300 flex items-center justify-center transition-all"
                      [ngClass]="{'border-[#FF7800] bg-[#FF7800]': f['userType'].value === 'client'}">
-                  <div class="w-2.5 h-2.5 rounded-full bg-white" *ngIf="f['userType'].value === 'client'"></div>
+                  <div class="w-2 h-2 rounded-full bg-white" *ngIf="f['userType'].value === 'client'"></div>
                 </div>
-                <span class="text-gray-700 dark:text-gray-300 font-medium">Client</span>
+                <span class="text-sm text-gray-700 dark:text-gray-300 font-medium">Client</span>
               </label>
 
-              <label class="flex-1 flex items-center justify-center gap-3 cursor-pointer">
+              <label class="flex-1 flex items-center justify-center gap-2 cursor-pointer">
                 <input type="radio" formControlName="userType" value="agent" class="hidden" />
-                <div class="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center transition-all"
+                <div class="w-4 h-4 rounded-full border-2 border-gray-300 flex items-center justify-center transition-all"
                      [ngClass]="{'border-[#FF7800] bg-[#FF7800]': f['userType'].value === 'agent'}">
-                  <div class="w-2.5 h-2.5 rounded-full bg-white" *ngIf="f['userType'].value === 'agent'"></div>
+                  <div class="w-2 h-2 rounded-full bg-white" *ngIf="f['userType'].value === 'agent'"></div>
                 </div>
-                <span class="text-gray-700 dark:text-gray-300 font-medium">Agent</span>
+                <span class="text-sm text-gray-700 dark:text-gray-300 font-medium">Agent</span>
               </label>
             </div>
 
-            <!-- Submit Button -->
+            <!-- Sign Up Button -->
             <button type="submit" [disabled]="signupForm.invalid || isLoading()"
-                    class="w-full py-3 px-6 bg-[#FF7800] text-white font-semibold rounded-full disabled:cursor-not-allowed mt-4 flex items-center justify-center gap-3">
+                    class="w-full py-2 px-6 text-sm bg-[#FF7800] text-white font-semibold rounded-full hover:bg-orange-600 transition-all disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2">
               <span *ngIf="!isLoading()">Sign Up</span>
               <span *ngIf="isLoading()">Creating account...</span>
-              <i class="fa-solid fa-arrow-right" *ngIf="!isLoading()"></i>
             </button>
 
           </form>
 
-          <p class="text-center mt-5 text-sm text-gray-600 dark:text-gray-400">
+          <p class="text-center mt-3 text-xs text-gray-600 dark:text-gray-400">
             Already have an account?
             <a routerLink="/sign-in" class="text-[#FF7800] underline font-medium ml-1">Sign In</a>
           </p>
-
         </div>
       </div>
 
     </div>
   </div>
-
 </div>

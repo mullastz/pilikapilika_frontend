@@ -41,6 +41,25 @@ export interface LoginResponse {
   };
 }
 
+// Google sign-in: POST /auth/google
+export interface GoogleLoginRequest {
+  id_token: string;
+  role?: 'Buyer' | 'Seller';
+}
+
+/** Returned for a new Google user who has not chosen a role yet; no account exists yet. */
+export interface GoogleRoleRequiredResponse {
+  requires_role: true;
+  message: string;
+  data: {
+    email: string;
+    firstname: string | null;
+    lastname: string | null;
+  };
+}
+
+export type GoogleLoginResponse = LoginResponse | GoogleRoleRequiredResponse;
+
 // Email verification interfaces
 export interface EmailVerificationRequest {
   email: string;
@@ -171,6 +190,9 @@ export interface UpdateProfileRequest {
   country?: string;
   ward?: string;
   address?: string;
+  // Admin Account page only: email changes require the current password.
+  email?: string;
+  current_password?: string;
 }
 
 export interface UpdateProfileResponse {

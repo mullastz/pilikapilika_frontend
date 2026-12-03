@@ -6,6 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { SignupRequest } from '../../../core/interfaces/auth.interface';
+import { GoogleSignInButton } from '../../../shared/components/google-sign-in-button/google-sign-in-button';
 
 /**
  * Simplified Sign Up Component
@@ -14,7 +15,7 @@ import { SignupRequest } from '../../../core/interfaces/auth.interface';
  */
 @Component({
   selector: 'app-sign-up',
-  imports: [ CommonModule, ReactiveFormsModule, RouterLink ],
+  imports: [ CommonModule, ReactiveFormsModule, RouterLink, GoogleSignInButton ],
   templateUrl: './sign-up.html',
   styleUrl: './sign-up.css',
 })

@@ -5,10 +5,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { HttpErrorResponse } from '@angular/common/http';
+import { GoogleSignInButton } from '../../../shared/components/google-sign-in-button/google-sign-in-button';
 
 @Component({
   selector: 'app-sign-in',
-  imports: [ CommonModule, ReactiveFormsModule, RouterLink ],
+  imports: [ CommonModule, ReactiveFormsModule, RouterLink, GoogleSignInButton ],
   templateUrl: './sign-in.html',
   styleUrl: './sign-in.css',
 })

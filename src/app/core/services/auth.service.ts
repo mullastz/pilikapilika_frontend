@@ -7,6 +7,8 @@ import {
   SignupResponse,
   LoginRequest,
   LoginResponse,
+  GoogleLoginRequest,
+  GoogleLoginResponse,
   User
 } from '../interfaces/auth.interface';
 
@@ -41,19 +43,48 @@ export class AuthService {
    */
   login(credentials: LoginRequest): Observable<LoginResponse> {
     return this.api.post<LoginResponse>('login', credentials).pipe(
+      tap(response => this.storeSession(response))
+    );
+  }
+
+  /**
+   * Sign in / sign up with a Google ID token. A brand-new Google user without
+   * a role gets `requires_role: true` back and nothing is stored.
+   */
+  googleLogin(idToken: string, role?: 'Buyer' | 'Seller'): Observable<GoogleLoginResponse> {
+    const body: GoogleLoginRequest = role ? { id_token: idToken, role } : { id_token: idToken };
+    return this.api.post<GoogleLoginResponse>('auth/google', body).pipe(
       tap(response => {
-        if (response.token) {
-          this.saveToken(response.token);
-        }
-        if (response.data) {
-          this.saveUser(response.data);
-        }
-        // Store profile completion status
-        if (response.profile) {
-          localStorage.setItem('profile_completion', JSON.stringify(response.profile));
+        if ('token' in response) {
+          this.storeSession(response);
         }
       })
     );
+  }
+
+  /** Where to send a user right after a successful login (any method). */
+  postLoginUrl(user: User | null | undefined): string {
+    if (user?.is_agency_staff) {
+      this.takeReturnUrl();
+      return '/staff/tasks';
+    }
+    if (user?.is_admin) {
+      return '/admin/dashboard';
+    }
+    return this.takeReturnUrl() || '/home';
+  }
+
+  private storeSession(response: LoginResponse): void {
+    if (response.token) {
+      this.saveToken(response.token);
+    }
+    if (response.data) {
+      this.saveUser(response.data);
+    }
+    // Store profile completion status
+    if (response.profile) {
+      localStorage.setItem('profile_completion', JSON.stringify(response.profile));
+    }
   }
 
   /**

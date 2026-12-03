@@ -33,6 +33,9 @@ export class AdminAccount implements OnInit {
     address: '',
   });
 
+  /** Current password, only asked for when the admin edits their email. Never stored. */
+  emailChangePassword = signal('');
+
   passwordData = signal({
     current_password: '',
     new_password: '',
@@ -69,17 +72,33 @@ export class AdminAccount implements OnInit {
     this.loading.set(false);
   }
 
+  /** True when the email field differs from the saved address (then the API needs the current password). */
+  emailChanged(): boolean {
+    const saved = (this.user()?.email || '').trim().toLowerCase();
+    return this.profileData().email.trim().toLowerCase() !== saved;
+  }
+
   saveProfile(): void {
+    const payload: UpdateProfileRequest = { ...this.profileData() };
+    if (this.emailChanged()) {
+      if (!this.emailChangePassword()) {
+        this.toastService.error('Enter your current password to change your email address.');
+        return;
+      }
+      payload.current_password = this.emailChangePassword();
+    }
+
     this.savingProfile.set(true);
-    this.userService.updateProfile(this.profileData()).subscribe({
+    this.userService.updateProfile(payload).subscribe({
       next: (res) => {
         this.authService.saveUser(res.data);
         this.user.set(res.data);
+        this.emailChangePassword.set('');
         this.toastService.success('Profile updated successfully');
         this.savingProfile.set(false);
       },
       error: (err) => {
-        const msg = err?.error?.message || 'Failed to update profile';
+        const msg = err?.error?.errors?.current_password?.[0] || err?.error?.message || 'Failed to update profile';
         this.toastService.error(msg);
         this.savingProfile.set(false);
       },
