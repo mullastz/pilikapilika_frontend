@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { GoogleIdentityService, PendingGoogleSignup } from '../../../core/services/google-identity.service';
+import { CustomerInviteService } from '../../../core/services/customer-invite.service';
 import { ToastService } from '../../../core/services/toast.service';
 
 type Role = 'Buyer' | 'Seller';
@@ -21,7 +22,9 @@ export class ChooseRole {
   private readonly toast = inject(ToastService);
 
   readonly pending: PendingGoogleSignup | null = this.google.getPendingSignup();
-  readonly role = signal<Role | null>(null);
+  /** Came from an agent's parcel invite: the parcel belongs in a Client account. */
+  readonly fromParcelInvite = inject(CustomerInviteService).pending() !== null;
+  readonly role = signal<Role | null>(this.fromParcelInvite ? 'Buyer' : null);
   readonly isLoading = signal(false);
 
   readonly options: { value: Role; label: string; icon: string; description: string }[] = [
