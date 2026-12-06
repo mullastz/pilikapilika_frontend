@@ -80,7 +80,25 @@
           <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Ward</span><span class="text-gray-900 dark:text-white">{{ user.ward || '-' }}</span></div>
           <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Email Verified</span><span class="text-gray-900 dark:text-white">{{ user.is_email_verified ? 'Yes' : 'No' }}</span></div>
           <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Agent Verified</span><span class="text-gray-900 dark:text-white">{{ user.is_agent_verified ? 'Yes' : 'No' }}</span></div>
-          <div class="flex justify-between py-2"><span class="text-gray-500">Joined</span><span class="text-gray-900 dark:text-white">{{ user.created_at | date:'medium' }}</span></div>
+          <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Joined</span><span class="text-gray-900 dark:text-white">{{ user.created_at | date:'medium' }}</span></div>
+          <div class="flex justify-between items-center gap-3 py-2">
+            <span class="text-gray-500">Two-factor authentication</span>
+            <span class="flex items-center gap-3">
+              <span class="text-gray-900 dark:text-white">{{ user.two_factor_enabled ? 'On' : 'Off' }}</span>
+              @if (user.two_factor_enabled && canResetTwoFactor(user)) {
+                <button type="button" (click)="onResetTwoFactor(user)" [disabled]="resettingTwoFactor()"
+                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-red-300 dark:border-red-800 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50">
+                  @if (resettingTwoFactor()) { <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> } @else { <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> }
+                  Reset 2FA
+                </button>
+              }
+            </span>
+          </div>
+          @if (user.two_factor_enabled && canResetTwoFactor(user)) {
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+              Only reset it after confirming the person's identity (for example a call to their registered phone). The reset is recorded in Activity Logs.
+            </p>
+          }
         </div>
       }
 

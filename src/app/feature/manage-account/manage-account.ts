@@ -10,10 +10,11 @@ import { ProfileCompletionService, ProfileAnalysis } from '../../core/services/p
 import { User, UpdateProfileRequest } from '../../core/interfaces/auth.interface';
 import { ProfileOnboardingWizard } from '../../shared/components/profile-onboarding-wizard/profile-onboarding-wizard';
 import { resolveImageUrl } from '../../core/utils/image-url.util';
+import { TwoFactorSettings } from '../../shared/two-factor-settings/two-factor-settings';
 
 @Component({
   selector: 'app-manage-account',
-  imports: [CommonModule, ReactiveFormsModule, ProfileOnboardingWizard, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, ProfileOnboardingWizard, RouterLink, TwoFactorSettings],
   templateUrl: './manage-account.html',
   styleUrl: './manage-account.css',
 })

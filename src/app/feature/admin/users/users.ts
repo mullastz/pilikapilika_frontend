@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DataTable, TableColumn } from '../../../shared/data-table/data-table';
 import { AdminService } from '../../../core/services/admin.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { TwoFactorService } from '../../../core/services/two-factor.service';
 import { User } from '../../../core/interfaces/auth.interface';
 import { AdminAccountForm, ROLE_OPTIONS } from '../shared/account-form/account-form';
 
@@ -29,6 +30,7 @@ export class AdminUsers implements OnInit {
   roleFilter = signal('');
   modalMode = signal<'none' | 'view' | 'edit'>('none');
   selectedUser = signal<any | null>(null);
+  resettingTwoFactor = signal(false);
 
   columns: TableColumn[] = [
     { key: 'id', label: 'ID' },
@@ -52,7 +54,8 @@ export class AdminUsers implements OnInit {
 
   constructor(
     private adminService: AdminService,
-    private toastService: ToastService
+    private toastService: ToastService,
+    private twoFactorService: TwoFactorService
   ) {}
 
   ngOnInit(): void {
@@ -127,6 +130,30 @@ export class AdminUsers implements OnInit {
 
   roleLabel(role: string | null | undefined): string {
     return roleLabel(role);
+  }
+
+  /** Admins and owners recover with their own recovery codes or the server command. */
+  canResetTwoFactor(user: User): boolean {
+    return user.role === 'Buyer' || user.role === 'Seller';
+  }
+
+  onResetTwoFactor(user: User): void {
+    if (this.resettingTwoFactor() || !this.canResetTwoFactor(user)) return;
+    const name = `${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email;
+    if (!confirm(`Turn off two-factor authentication for ${name}?\n\nThey will sign in with only their password until they set it up again. Do this only after confirming who is asking.`)) return;
+    this.resettingTwoFactor.set(true);
+    this.twoFactorService.adminReset(user.id).subscribe({
+      next: res => {
+        this.resettingTwoFactor.set(false);
+        this.toastService.success(res.message || 'Two-factor authentication was turned off.');
+        this.selectedUser.update(selected => selected && selected.id === user.id ? { ...selected, two_factor_enabled: false } : selected);
+        this.loadUsers();
+      },
+      error: err => {
+        this.resettingTwoFactor.set(false);
+        this.toastService.error(err?.error?.message || 'Could not reset two-factor authentication.');
+      },
+    });
   }
 
   onDelete(user: User): void {

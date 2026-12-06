@@ -197,7 +197,7 @@ export class AdminAgents implements OnInit {
     this.adminService.reverifyAgent(agent.id).pipe(finalize(() => this.reverifying.set(null))).subscribe({
       next: res => {
         this.toastService.success(res.message || 'Agent verified');
-        this.applyVerifiedAgent(res.data.agent);
+        this.applyAgentUpdate(res.data.agent);
         this.refreshLists();
       },
       error: (err: HttpErrorResponse) => {
@@ -209,12 +209,52 @@ export class AdminAgents implements OnInit {
 
   /** Called when the profile editor re-verified the agent. */
   onEditorReverified(agent: AdminAgentWithProfile): void {
-    this.applyVerifiedAgent(agent);
+    this.applyAgentUpdate(agent);
     this.refreshLists();
   }
 
+  // ── Remove verification (Agent Details) ─────────────────────────
+
+  /** Agent whose "remove verification" form is open. */
+  unverifyFormFor = signal<number | null>(null);
+  unverifying = signal(false);
+  unverifyReason = '';
+
+  startUnverify(agent: AdminAgentWithProfile): void {
+    this.unverifyReason = '';
+    this.unverifyFormFor.set(agent.id);
+  }
+
+  cancelUnverify(): void {
+    this.unverifyFormFor.set(null);
+    this.unverifyReason = '';
+  }
+
+  /** The agent goes back to "not verified" and has to request verification again. */
+  confirmUnverify(agent: AdminAgentWithProfile): void {
+    if (this.unverifying()) return;
+    const reason = this.unverifyReason.trim();
+    if (reason.length < 3) {
+      this.toastService.error('Give a short reason for removing the verification.');
+      return;
+    }
+    this.unverifying.set(true);
+    this.adminService.unverifyAgent(agent.id, reason).pipe(finalize(() => this.unverifying.set(false))).subscribe({
+      next: res => {
+        this.toastService.success(res.message || 'Verification removed');
+        this.applyAgentUpdate(res.data.agent);
+        this.cancelUnverify();
+        this.refreshLists();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.toastService.error(this.apiMessage(err, 'Failed to remove the verification'));
+        this.refreshLists();
+      },
+    });
+  }
+
   /** Show the new status at once in the open details and the list (addresses already loaded are kept). */
-  private applyVerifiedAgent(updated: AdminAgentWithProfile): void {
+  private applyAgentUpdate(updated: AdminAgentWithProfile): void {
     const merge = (agent: AdminAgentWithProfile): AdminAgentWithProfile =>
       ({ ...agent, ...updated, addresses: updated.addresses ?? agent.addresses });
     const selected = this.selectedAgent();
@@ -280,6 +320,7 @@ export class AdminAgents implements OnInit {
     this.selectedAgent.set(null);
     this.detailLoading.set(false);
     this.detailError.set('');
+    this.cancelUnverify();
   }
 
   onSaved(): void {

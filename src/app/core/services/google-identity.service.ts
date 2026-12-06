@@ -142,6 +142,11 @@ export class GoogleIdentityService {
           this.router.navigate(['/choose-role']);
           return;
         }
+        if ('two_factor_required' in response) {
+          this.auth.startTwoFactorChallenge(response.challenge);
+          this.router.navigate(['/two-factor']);
+          return;
+        }
         this.finishLogin(response);
       },
       error: err => {

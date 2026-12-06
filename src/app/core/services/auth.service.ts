@@ -9,6 +9,7 @@ import {
   LoginResponse,
   GoogleLoginRequest,
   GoogleLoginResponse,
+  SignInResponse,
   User
 } from '../interfaces/auth.interface';
 
@@ -41,9 +42,40 @@ export class AuthService {
   /**
    * Login user
    */
-  login(credentials: LoginRequest): Observable<LoginResponse> {
-    return this.api.post<LoginResponse>('login', credentials).pipe(
-      tap(response => this.storeSession(response))
+  login(credentials: LoginRequest): Observable<SignInResponse> {
+    return this.api.post<SignInResponse>('login', credentials).pipe(
+      tap(response => {
+        // With two-factor authentication on, nothing is stored until the code is accepted.
+        if ('token' in response) this.storeSession(response);
+      })
+    );
+  }
+
+  // ========== Two-factor sign-in step ==========
+
+  /** Kept in memory only: a reload means signing in again, like the Google role step. */
+  private twoFactorChallenge: string | null = null;
+
+  /** Password or Google accepted; the authenticator-app code is still needed. */
+  startTwoFactorChallenge(challenge: string): void {
+    this.twoFactorChallenge = challenge;
+  }
+
+  hasTwoFactorChallenge(): boolean {
+    return this.twoFactorChallenge !== null;
+  }
+
+  clearTwoFactorChallenge(): void {
+    this.twoFactorChallenge = null;
+  }
+
+  /** Second sign-in step: a 6-digit app code, or a recovery code. */
+  completeTwoFactorLogin(proof: { code?: string; recovery_code?: string }): Observable<LoginResponse> {
+    return this.api.post<LoginResponse>('login/two-factor', { challenge: this.twoFactorChallenge, ...proof }).pipe(
+      tap(response => {
+        this.twoFactorChallenge = null;
+        this.storeSession(response);
+      })
     );
   }
 

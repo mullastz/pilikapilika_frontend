@@ -152,31 +152,64 @@
             <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Location</span><span class="text-gray-900 dark:text-white text-right">{{ locationOf(agent) }}</span></div>
             @let state = verificationState(agent);
             @let status = verificationLabels[state];
-            <div class="py-2 border-b border-gray-100 dark:border-gray-700">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-gray-500">Verification</span>
-                <span class="inline-flex items-center gap-1.5 text-gray-900 dark:text-white">
-                  <i [class]="status.icon" aria-hidden="true"></i>{{ status.text }}
-                </span>
-              </div>
-              @if (status.hint) {
-                <p class="text-xs mt-1" [class.text-amber-700]="state === 'partial'" [class.dark:text-amber-400]="state === 'partial'" [class.text-gray-500]="state !== 'partial'">{{ status.hint }}</p>
-              }
-              <div class="flex flex-wrap items-center justify-between gap-2 mt-2">
-                <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ state === 'verified' || state === 'partial'
-                    ? 'Re-verify re-applies the verification if anything went wrong with it before.'
+            @let canUnverify = state === 'verified' || state === 'partial';
+            @let formOpen = unverifyFormFor() === agent.id;
+            <!-- Verification: status, explanation and actions in one card -->
+            <section class="my-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] overflow-hidden" aria-labelledby="agent-verification-heading">
+              <div class="p-4">
+                <div class="flex items-center justify-between gap-3">
+                  <h4 id="agent-verification-heading" class="flex items-center gap-2 font-medium text-gray-900 dark:text-white">
+                    <i class="fa-solid fa-shield-halved text-[#FF7800]" aria-hidden="true"></i>Verification
+                  </h4>
+                  <span [class]="'shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ' + status.pill">
+                    <i [class]="status.icon" aria-hidden="true"></i>{{ status.text }}
+                  </span>
+                </div>
+                @if (status.hint) {
+                  <p class="text-xs mt-2" [class]="state === 'partial' ? 'text-amber-700 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'">{{ status.hint }}</p>
+                }
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                  {{ canUnverify
+                    ? 'Re-verify re-applies the verification if anything went wrong with it before. Remove verification takes it away; the agent then has to request it again.'
                     : 'Verify checks the profile details and addresses first.' }}
                 </p>
-                <button type="button" (click)="onReverify(agent)" [disabled]="reverifying() !== null" [attr.aria-busy]="reverifying() === agent.id"
-                        class="shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium text-white transition disabled:opacity-60 disabled:cursor-not-allowed"
-                        [class.bg-amber-500]="state === 'partial'" [class.hover:bg-amber-600]="state === 'partial'"
-                        [class.bg-green-600]="state !== 'partial'" [class.hover:bg-green-700]="state !== 'partial'">
-                  <i class="fa-solid" [class.fa-rotate]="reverifying() !== agent.id" [class.fa-circle-notch]="reverifying() === agent.id" [class.fa-spin]="reverifying() === agent.id" aria-hidden="true"></i>
-                  {{ reverifying() === agent.id ? 'Verifying...' : reverifyActionLabel(state) }}
-                </button>
+
+                <!-- Actions, side by side -->
+                <div class="flex items-center justify-end gap-2 mt-3">
+                  @if (canUnverify && !formOpen) {
+                    <button type="button" (click)="startUnverify(agent)" [disabled]="reverifying() !== null"
+                            class="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-red-300 dark:border-red-800 bg-white dark:bg-transparent text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                      <i class="fa-solid fa-ban" aria-hidden="true"></i>Remove verification
+                    </button>
+                  }
+                  <button type="button" (click)="onReverify(agent)" [disabled]="reverifying() !== null || unverifying()" [attr.aria-busy]="reverifying() === agent.id"
+                          [class]="'whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-transparent text-xs font-medium text-white transition disabled:opacity-60 disabled:cursor-not-allowed '
+                            + (state === 'partial' ? 'bg-amber-500 hover:bg-amber-600' : 'bg-green-600 hover:bg-green-700')">
+                    <i class="fa-solid" [class.fa-rotate]="reverifying() !== agent.id" [class.fa-circle-notch]="reverifying() === agent.id" [class.fa-spin]="reverifying() === agent.id" aria-hidden="true"></i>
+                    {{ reverifying() === agent.id ? 'Verifying...' : reverifyActionLabel(state) }}
+                  </button>
+                </div>
               </div>
-            </div>
+
+              <!-- Remove verification form: part of the same card -->
+              @if (canUnverify && formOpen) {
+                <div class="border-t border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-900/10 p-4">
+                  <label for="unverify-reason" class="block text-xs font-medium text-red-700 dark:text-red-300">Why are you removing this agent's verification?</label>
+                  <textarea id="unverify-reason" [(ngModel)]="unverifyReason" rows="2" maxlength="500" placeholder="e.g. Business licence expired"
+                            class="mt-1.5 w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111] text-sm text-gray-800 dark:text-gray-200 outline-none focus:ring-2 focus:ring-red-500 resize-none"></textarea>
+                  <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                    Customers will no longer see this agent as verified. The reason is saved in Activity Logs.
+                  </p>
+                  <div class="flex items-center justify-end gap-2 mt-3">
+                    <button type="button" (click)="cancelUnverify()" [disabled]="unverifying()" class="whitespace-nowrap px-3 py-1.5 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-white dark:hover:bg-[#222]">Cancel</button>
+                    <button type="button" (click)="confirmUnverify(agent)" [disabled]="unverifying() || reverifying() !== null" [attr.aria-busy]="unverifying()"
+                            class="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-white bg-red-600 hover:bg-red-700 transition disabled:opacity-60 disabled:cursor-not-allowed">
+                      @if (unverifying()) { <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> Removing... } @else { <i class="fa-solid fa-ban" aria-hidden="true"></i> Remove verification }
+                    </button>
+                  </div>
+                </div>
+              }
+            </section>
             <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Joined</span><span class="text-gray-900 dark:text-white">{{ agent.created_at | date:'mediumDate' }}</span></div>
 
             @if (agent.agent_profile; as profile) {

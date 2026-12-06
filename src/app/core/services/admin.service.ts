@@ -137,6 +137,11 @@ export class AdminService {
     return this.api.post<{ message: string; data: { agent: AdminAgentWithProfile } }>(`admin/agents/${id}/reverify`, {});
   }
 
+  /** Removes an agent's verification; the reason is kept in Activity Logs. */
+  unverifyAgent(id: number, reason: string): Observable<{ message: string; data: { agent: AdminAgentWithProfile } }> {
+    return this.api.post<{ message: string; data: { agent: AdminAgentWithProfile } }>(`admin/agents/${id}/unverify`, { reason });
+  }
+
   rejectAgent(id: number): Observable<{ message: string; data: Agent }> {
     return this.api.post<{ message: string; data: Agent }>(`admin/agents/${id}/reject`, {});
   }

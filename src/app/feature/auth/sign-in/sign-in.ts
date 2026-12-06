@@ -56,6 +56,11 @@ export class SignIn {
     this.authService.login(loginData).subscribe({
       next: (response) => {
         this.isLoading.set(false);
+        if ('two_factor_required' in response) {
+          this.authService.startTwoFactorChallenge(response.challenge);
+          this.router.navigate(['/two-factor']);
+          return;
+        }
         this.toastService.success('Welcome back! Login successful.');
         // Redirect admins to dashboard, others to home
         if (response.data?.is_agency_staff) {

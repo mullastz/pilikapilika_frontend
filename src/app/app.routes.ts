@@ -20,6 +20,7 @@ const appRoutes: Routes = [
   { path: 'sign-up', loadComponent: () => import('./feature/auth/sign-up/sign-up').then(m => m.SignUp) },
   { path: 'sign-in', loadComponent: () => import('./feature/auth/sign-in/sign-in').then(m => m.SignIn) },
   { path: 'choose-role', loadComponent: () => import('./feature/auth/choose-role/choose-role').then(m => m.ChooseRole) },
+  { path: 'two-factor', loadComponent: () => import('./feature/auth/two-factor-challenge/two-factor-challenge').then(m => m.TwoFactorChallenge) },
   { path: 'verify-email/:uuid', loadComponent: () => import('./feature/auth/verify-email/verify-email').then(m => m.VerifyEmail) },
   { path: 'forgot-password', loadComponent: () => import('./feature/auth/forgot-password/forgot-password').then(m => m.ForgotPassword) },
   { path: 'reset-password/:uuid', loadComponent: () => import('./feature/auth/reset-password/reset-password').then(m => m.ResetPassword) },

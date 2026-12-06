@@ -6,11 +6,12 @@ import { UserService } from '../../../core/services/user.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { User, UpdateProfileRequest } from '../../../core/interfaces/auth.interface';
 import { RouterModule } from '@angular/router';
+import { TwoFactorSettings } from '../../../shared/two-factor-settings/two-factor-settings';
 
 @Component({
   selector: 'app-admin-account',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, TwoFactorSettings],
   templateUrl: './account.html',
 })
 export class AdminAccount implements OnInit {

@@ -61,7 +61,17 @@ export interface GoogleRoleRequiredResponse {
   };
 }
 
-export type GoogleLoginResponse = LoginResponse | GoogleRoleRequiredResponse;
+/** Password (or Google) accepted, but two-factor authentication still needs the app code. */
+export interface TwoFactorChallengeResponse {
+  two_factor_required: true;
+  /** Short-lived, single-use ticket for POST /login/two-factor. */
+  challenge: string;
+  message: string;
+}
+
+export type SignInResponse = LoginResponse | TwoFactorChallengeResponse;
+
+export type GoogleLoginResponse = LoginResponse | GoogleRoleRequiredResponse | TwoFactorChallengeResponse;
 
 // Email verification interfaces
 export interface EmailVerificationRequest {
@@ -107,6 +117,8 @@ export interface User {
   is_agent_verified: boolean;
   is_admin: boolean;
   is_agency_staff?: boolean;
+  /** Authenticator-app two-factor authentication is on. */
+  two_factor_enabled?: boolean;
   is_profile_complete: boolean;
   email_verified_at: string | null;
   agent_verified_at: string | null;

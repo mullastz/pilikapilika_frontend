@@ -15,15 +15,25 @@ export function agentVerificationState(agent: AdminAgentWithProfile): AgentVerif
   return agent.agent_verification_requested_at ? 'pending' : 'unverified';
 }
 
-export const AGENT_VERIFICATION_LABELS: Record<AgentVerificationState, { text: string; hint: string; icon: string }> = {
-  verified: { text: 'Verified', hint: '', icon: 'fa-solid fa-circle-check text-green-500' },
+export const AGENT_VERIFICATION_LABELS: Record<AgentVerificationState, { text: string; hint: string; icon: string; pill: string }> = {
+  verified: {
+    text: 'Verified', hint: '', icon: 'fa-solid fa-circle-check text-green-500',
+    pill: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+  },
   partial: {
     text: 'Partly verified',
     hint: 'An earlier verification did not fully go through, so customers may not find this agent. Re-verify to fix it.',
     icon: 'fa-solid fa-triangle-exclamation text-amber-500',
+    pill: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
   },
-  pending: { text: 'Pending verification', hint: 'The agent has requested verification.', icon: 'fa-solid fa-clock text-yellow-500' },
-  unverified: { text: 'Not verified', hint: '', icon: 'fa-solid fa-circle-exclamation text-gray-400' },
+  pending: {
+    text: 'Pending verification', hint: 'The agent has requested verification.', icon: 'fa-solid fa-clock text-yellow-500',
+    pill: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300',
+  },
+  unverified: {
+    text: 'Not verified', hint: '', icon: 'fa-solid fa-circle-exclamation text-gray-400',
+    pill: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+  },
 };
 
 /** Label for the admin action: re-apply for agents already (partly) verified, verify otherwise. */

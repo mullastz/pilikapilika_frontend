@@ -37,7 +37,7 @@ if (rewrites.length > 1900) throw new Error('Too many agent rewrites for Pages. 
 
 // Explicit app routes keep deep links working without turning unknown URLs into 200 pages.
 const appRoutes = [
-  '/sign-up', '/sign-in', '/choose-role', '/forgot-password', '/home', '/profile-management',
+  '/sign-up', '/sign-in', '/choose-role', '/two-factor', '/forgot-password', '/home', '/profile-management',
   '/staff/*', '/account/*', '/agency/*', '/admin', '/admin/*', '/messages', '/qr-generator',
   '/blog/*', '/package-generator', '/scan-qr', '/verify-email/*', '/reset-password/*',
   '/track-shipping/*', '/qr/*', '/package/*', '/book-shipment/*', '/agent/*',
