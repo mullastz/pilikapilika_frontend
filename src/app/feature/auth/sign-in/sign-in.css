@@ -1,3 +1,14 @@
+/* ---------- Mobile ---------- */
+/* The photo only fills the space above the form card; keep a visible strip on very short screens. */
+.auth-photo {
+  min-height: 7rem;
+}
+
+/* Clear the iPhone home indicator without adding space on other phones. */
+.auth-card {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
 /* For the shaped card on desktop */
 .clip-signup-card {
   clip-path: polygon(0 0, 100% 0, 85% 100%, 0 100%);

@@ -1,5 +1,14 @@
-<div class="min-h-screen bg-linear-to-br from-[#FF7800] to-[#FF5500] flex items-center justify-center p-4">
-  <div class="bg-white dark:bg-[#0a0a0a] rounded-2xl shadow-2xl p-8 max-w-md w-full text-center">
+<div class="relative overflow-hidden min-h-screen bg-linear-to-br from-[#FF7800] to-[#FF5500] flex items-center justify-center p-4">
+  <!-- Background illustration: portrait image on phones and tablets, landscape on desktop.
+       Lightly blurred so it stays in the background; scaled up a touch so the blur has no soft edges. -->
+  <div class="absolute inset-0 bg-cover bg-center bg-no-repeat blur-[1px] scale-105 lg:hidden" aria-hidden="true"
+       style="background-image: url('assets/landingpage_images/forgot-password-bg-mobile.webp');"></div>
+  <div class="absolute inset-0 bg-cover bg-center bg-no-repeat blur-[1px] scale-105 hidden lg:block" aria-hidden="true"
+       style="background-image: url('assets/landingpage_images/forgot-password-bg-desktop.webp');"></div>
+  <!-- Dark mode only: dims the light illustration so the white text stays readable -->
+  <div class="absolute inset-0 hidden dark:block bg-black/60" aria-hidden="true"></div>
+
+  <div class="relative bg-white dark:bg-[#0a0a0a] rounded-2xl shadow-2xl p-8 max-w-md w-full text-center">
     
     <!-- Email Icon -->
     <div class="mb-6">
