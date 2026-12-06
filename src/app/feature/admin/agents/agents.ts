@@ -1,6 +1,8 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Subscription, finalize } from 'rxjs';
 import { TableColumn } from '../../../shared/data-table/data-table';
 import { AdminAgentWithProfile, AdminService } from '../../../core/services/admin.service';
 import { AgentService } from '../../../core/services/agent.service';
@@ -80,9 +82,15 @@ export class AdminAgents implements OnInit {
     return path.split('.').reduce((o, p) => o?.[p], obj);
   }
 
+  // Only the latest list request may update the page, so an older, slower response can
+  // never put back a status that has just changed.
+  private agentsRequest?: Subscription;
+  private pendingRequest?: Subscription;
+
   loadAgents(): void {
     this.loading.set(true);
-    this.adminService.getAgents({
+    this.agentsRequest?.unsubscribe();
+    this.agentsRequest = this.adminService.getAgents({
       page: this.currentPage(),
       per_page: 15,
       search: this.searchQuery() || undefined,
@@ -102,7 +110,8 @@ export class AdminAgents implements OnInit {
   }
 
   loadPending(): void {
-    this.agentService.getPendingVerifications().subscribe({
+    this.pendingRequest?.unsubscribe();
+    this.pendingRequest = this.agentService.getPendingVerifications().subscribe({
       next: (agents) => {
         this.pendingAgents.set(agents);
       },
@@ -110,28 +119,63 @@ export class AdminAgents implements OnInit {
     });
   }
 
+  /** Agent whose Verify/Reject request is in flight: blocks double clicks and shows progress. */
+  reviewing = signal<{ id: number; action: 'verify' | 'reject' } | null>(null);
+
+  isReviewing(agent: Agent, action?: 'verify' | 'reject'): boolean {
+    const current = this.reviewing();
+    return !!current && current.id === agent.id && (!action || current.action === action);
+  }
+
   onVerify(agent: Agent): void {
-    this.agentService.verifyAgent(agent.id).subscribe({
-      next: () => {
-        this.toastService.success('Agent verified successfully');
-        this.loadAgents();
-        this.loadPending();
+    if (this.reviewing()) return;
+    this.reviewing.set({ id: agent.id, action: 'verify' });
+    this.agentService.verifyAgent(agent.id).pipe(finalize(() => this.reviewing.set(null))).subscribe({
+      next: res => {
+        this.toastService.success(res.message || 'Agent verified successfully');
+        // Show the result right away; the reloads below confirm it from the server.
+        const verifiedAt = new Date().toISOString();
+        this.pendingAgents.update(list => list.filter(a => a.id !== agent.id));
+        this.agents.update(list => list.map(a => a.id === agent.id
+          ? { ...a, is_agent_verified: true, agent_verified_at: a.agent_verified_at || verifiedAt, agent_profile: a.agent_profile ? { ...a.agent_profile, is_verified: true } : a.agent_profile }
+          : a));
+        this.refreshLists();
       },
-      error: () => this.toastService.error('Failed to verify agent')
+      error: (err: HttpErrorResponse) => {
+        this.toastService.error(this.apiMessage(err, 'Failed to verify agent'));
+        // The request may have gone through before the error (e.g. a timeout): show what the server has.
+        this.refreshLists();
+      }
     });
   }
 
   onReject(agent: Agent): void {
-    const reason = prompt('Reason for rejection?');
+    if (this.reviewing()) return;
+    const reason = prompt('Reason for rejection?')?.trim();
     if (!reason) return;
-    this.agentService.rejectAgent(agent.id, reason).subscribe({
+    this.reviewing.set({ id: agent.id, action: 'reject' });
+    this.agentService.rejectAgent(agent.id, reason).pipe(finalize(() => this.reviewing.set(null))).subscribe({
       next: () => {
         this.toastService.success('Agent verification rejected');
-        this.loadAgents();
-        this.loadPending();
+        this.pendingAgents.update(list => list.filter(a => a.id !== agent.id));
+        this.agents.update(list => list.map(a => a.id === agent.id ? { ...a, agent_verification_requested_at: null } : a));
+        this.refreshLists();
       },
-      error: () => this.toastService.error('Failed to reject agent')
+      error: (err: HttpErrorResponse) => {
+        this.toastService.error(this.apiMessage(err, 'Failed to reject agent'));
+        this.refreshLists();
+      }
     });
+  }
+
+  private refreshLists(): void {
+    this.loadAgents();
+    this.loadPending();
+  }
+
+  private apiMessage(err: HttpErrorResponse, fallback: string): string {
+    if (err.status === 0) return 'Cannot reach the server. Check your connection and try again.';
+    return typeof err.error?.message === 'string' && err.error.message ? err.error.message : fallback;
   }
 
   onSearch(): void {
