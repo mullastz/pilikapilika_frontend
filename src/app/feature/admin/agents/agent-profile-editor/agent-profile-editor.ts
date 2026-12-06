@@ -10,6 +10,9 @@ import {
   socialLinkValidator, withSavedValues,
 } from '../../../../shared/agent-profile/agent-profile-fields';
 import { firstApiError } from '../../shared/account-form/account-form';
+import {
+  AGENT_VERIFICATION_LABELS, AgentVerificationState, agentVerificationState, reverifyActionLabel, verificationErrorMessage,
+} from '../agent-verification';
 
 /**
  * Admin editor for an agent's profile. Same fields, options and rules as the
@@ -25,6 +28,8 @@ export class AdminAgentProfileEditor implements OnInit {
   @Input({ required: true }) agentId!: number;
   @Output() saved = new EventEmitter<AdminAgentWithProfile>();
   @Output() cancelled = new EventEmitter<void>();
+  /** The agent after a successful Re-verify (the editor stays open). */
+  @Output() reverified = new EventEmitter<AdminAgentWithProfile>();
 
   private fb = inject(FormBuilder);
   private adminService = inject(AdminService);
@@ -108,14 +113,40 @@ export class AdminAgentProfileEditor implements OnInit {
     ];
   }
 
-  get isVerified(): boolean {
+  readonly reverifying = signal(false);
+
+  get verificationState(): AgentVerificationState | null {
     const agent = this.agent();
-    return !!agent && (agent.is_agent_verified || !!agent.agent_profile?.is_verified);
+    return agent ? agentVerificationState(agent) : null;
   }
 
-  get isPending(): boolean {
+  get verificationStatus() {
+    const state = this.verificationState;
+    return state ? AGENT_VERIFICATION_LABELS[state] : null;
+  }
+
+  get reverifyLabel(): string {
+    const state = this.verificationState;
+    return state ? reverifyActionLabel(state) : 'Verify now';
+  }
+
+  /** Re-applies verification using the saved profile (an earlier one may have only partly gone through). */
+  reverify(): void {
     const agent = this.agent();
-    return !!agent && !this.isVerified && !!agent.agent_verification_requested_at;
+    if (!agent || this.reverifying()) return;
+    this.reverifying.set(true);
+    this.adminService.reverifyAgent(agent.id).subscribe({
+      next: res => {
+        this.reverifying.set(false);
+        this.agent.set({ ...agent, ...res.data.agent });
+        this.toast.success(res.message || 'Agent verified');
+        this.reverified.emit(this.agent()!);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.reverifying.set(false);
+        this.toast.error(verificationErrorMessage(err, 'Failed to re-verify agent'));
+      },
+    });
   }
 
   formatWithCommas(value: string | number | null | undefined): string {

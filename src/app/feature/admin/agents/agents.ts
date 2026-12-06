@@ -12,9 +12,19 @@ import { Address } from '../../../core/services/address.service';
 import { AdminAccountForm } from '../shared/account-form/account-form';
 import { AdminAgentProfileEditor } from './agent-profile-editor/agent-profile-editor';
 import { AGENT_TRANSPORT_OPTIONS } from '../../../shared/agent-profile/agent-profile-fields';
+import {
+  AGENT_VERIFICATION_LABELS, AgentVerificationState, agentVerificationState, reverifyActionLabel, verificationErrorMessage,
+} from './agent-verification';
 
 /** view = read-only details, account = name/phone/location, profile = the agent profile form. */
 export type AgentModalMode = 'none' | 'view' | 'account' | 'profile';
+
+const STATUS_BADGES: Record<AgentVerificationState, { text: string; class: string }> = {
+  verified: { text: 'Verified', class: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' },
+  partial: { text: 'Partly verified', class: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
+  pending: { text: 'Pending', class: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300' },
+  unverified: { text: 'Not verified', class: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' },
+};
 
 @Component({
   selector: 'app-admin-agents',
@@ -43,12 +53,7 @@ export class AdminAgents implements OnInit {
     { key: 'firstname', label: 'Name', format: (v, row) => `${row.firstname || ''} ${row.lastname || ''}`.trim() || row.email },
     { key: 'email', label: 'Email' },
     { key: 'region', label: 'Region' },
-    { key: 'is_agent_verified', label: 'Status', badge: (v, row) => v
-      ? { text: 'Verified', class: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' }
-      : row?.agent_verification_requested_at
-        ? { text: 'Pending', class: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300' }
-        : { text: 'Not verified', class: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' }
-    },
+    { key: 'is_agent_verified', label: 'Status', badge: (_v, row) => STATUS_BADGES[agentVerificationState(row)] },
     { key: 'created_at', label: 'Joined', format: (v) => v ? new Date(v).toLocaleDateString() : '-' },
   ];
 
@@ -174,8 +179,48 @@ export class AdminAgents implements OnInit {
   }
 
   private apiMessage(err: HttpErrorResponse, fallback: string): string {
-    if (err.status === 0) return 'Cannot reach the server. Check your connection and try again.';
-    return typeof err.error?.message === 'string' && err.error.message ? err.error.message : fallback;
+    return verificationErrorMessage(err, fallback);
+  }
+
+  // ── Re-verify (Agent Details) ────────────────────────────────────
+
+  readonly verificationLabels = AGENT_VERIFICATION_LABELS;
+  readonly verificationState = agentVerificationState;
+  readonly reverifyActionLabel = reverifyActionLabel;
+  /** Agent being re-verified from the details view. */
+  reverifying = signal<number | null>(null);
+
+  /** Re-applies verification, e.g. when an earlier one left the agent hidden from customers. */
+  onReverify(agent: AdminAgentWithProfile): void {
+    if (this.reverifying() !== null) return;
+    this.reverifying.set(agent.id);
+    this.adminService.reverifyAgent(agent.id).pipe(finalize(() => this.reverifying.set(null))).subscribe({
+      next: res => {
+        this.toastService.success(res.message || 'Agent verified');
+        this.applyVerifiedAgent(res.data.agent);
+        this.refreshLists();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.toastService.error(this.apiMessage(err, 'Failed to re-verify agent'));
+        this.refreshLists();
+      },
+    });
+  }
+
+  /** Called when the profile editor re-verified the agent. */
+  onEditorReverified(agent: AdminAgentWithProfile): void {
+    this.applyVerifiedAgent(agent);
+    this.refreshLists();
+  }
+
+  /** Show the new status at once in the open details and the list (addresses already loaded are kept). */
+  private applyVerifiedAgent(updated: AdminAgentWithProfile): void {
+    const merge = (agent: AdminAgentWithProfile): AdminAgentWithProfile =>
+      ({ ...agent, ...updated, addresses: updated.addresses ?? agent.addresses });
+    const selected = this.selectedAgent();
+    if (selected?.id === updated.id) this.selectedAgent.set(merge(selected));
+    this.agents.update(list => list.map(agent => agent.id === updated.id ? merge(agent) : agent));
+    this.pendingAgents.update(list => list.filter(agent => agent.id !== updated.id));
   }
 
   onSearch(): void {

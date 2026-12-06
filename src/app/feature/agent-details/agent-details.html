@@ -92,7 +92,9 @@
                 <option *ngFor="let cur of currencies" [value]="cur">{{ cur }}</option>
               </select>
               <input
+                #basePriceInput
                 type="text"
+                aria-label="Base delivery price"
                 [value]="formatWithCommas(basePriceRaw)"
                 (input)="onBasePriceInput($event)"
                 placeholder="e.g. 5,000"
@@ -109,13 +111,20 @@
 
           <!-- AVERAGE DELIVERY TIME -->
           <div>
-            <label class="text-sm text-gray-500 dark:text-gray-400">Avg. Delivery Time</label>
+            <label for="avg_delivery_time" class="text-sm text-gray-500 dark:text-gray-400">Avg. Delivery Time <span class="text-red-500">*</span></label>
             <input
+              #avgDeliveryInput
+              id="avg_delivery_time"
               type="text"
               formControlName="avg_delivery_time"
               class="w-full mt-1 p-3 rounded-xl bg-gray-200 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500"
-              placeholder="e.g. 30-45 mins"
+              [class.ring-2]="agentForm.get('avg_delivery_time')?.invalid && agentForm.get('avg_delivery_time')?.touched"
+              [class.ring-red-500]="agentForm.get('avg_delivery_time')?.invalid && agentForm.get('avg_delivery_time')?.touched"
+              placeholder="e.g. 7-10 days"
             />
+            <div *ngIf="agentForm.get('avg_delivery_time')?.invalid && agentForm.get('avg_delivery_time')?.touched" role="alert" class="text-red-500 text-xs mt-1">
+              Average delivery time is required
+            </div>
           </div>
 
           <!-- BIO / ABOUT -->
@@ -165,8 +174,8 @@
           </fieldset>
 
           <!-- SPECIALIZATIONS -->
-          <div class="sm:col-span-2">
-            <label class="text-sm text-gray-500 dark:text-gray-400">Specializations</label>
+          <div #specializationsSection class="sm:col-span-2 scroll-mt-6">
+            <label class="text-sm text-gray-500 dark:text-gray-400">Specializations <span class="text-red-500">*</span></label>
             <div class="mt-2 flex flex-wrap gap-2">
               <label
                 *ngFor="let spec of specializationOptions"
@@ -181,11 +190,14 @@
                 <span class="text-sm dark:text-white">{{ spec }}</span>
               </label>
             </div>
+            <div *ngIf="profileSubmitted && !selectedSpecializations.length" role="alert" class="text-red-500 text-xs mt-1">
+              Choose at least one specialization
+            </div>
           </div>
 
           <!-- TRANSPORT METHODS -->
-          <div class="sm:col-span-2">
-            <label class="text-sm text-gray-500 dark:text-gray-400">Transport Methods</label>
+          <div #transportSection class="sm:col-span-2 scroll-mt-6">
+            <label class="text-sm text-gray-500 dark:text-gray-400">Transport Methods <span class="text-red-500">*</span></label>
             <div class="mt-2 flex flex-wrap gap-3">
               <label
                 *ngFor="let transport of transportOptions"
@@ -200,6 +212,9 @@
                 <i [class]="transport.icon" class="text-orange-500"></i>
                 <span class="text-sm dark:text-white">{{ transport.label }}</span>
               </label>
+            </div>
+            <div *ngIf="profileSubmitted && !selectedTransport.length" role="alert" class="text-red-500 text-xs mt-1">
+              Choose at least one transport method
             </div>
           </div>
 
@@ -250,7 +265,7 @@
         <div class="mt-6 text-center">
           <button
             type="submit"
-            [disabled]="isSaving"
+            [disabled]="isSaving || isRequestingVerification"
             class="bg-orange-500 text-white px-6 py-3 rounded-full hover:scale-105 transition shadow disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mx-auto"
           >
             <span *ngIf="isSaving" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span>
@@ -267,15 +282,37 @@
               <i class="fa-solid fa-info-circle mr-1"></i>
               Request verification to become visible to clients
             </p>
+
+            <!-- Only while something is missing: what is left before an admin can verify, each with a shortcut to it -->
+            <div *ngIf="addressesLoaded && missingVerificationSteps.length" role="status"
+                 class="text-left max-w-xl mx-auto mb-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 p-4">
+              <p class="text-sm font-semibold mb-3 text-amber-800 dark:text-amber-300">
+                {{ missingVerificationSteps.length === 1 ? 'One thing left' : missingVerificationSteps.length + ' things left' }} before you can request verification
+              </p>
+              <ul class="space-y-3" aria-label="Verification requirements">
+                <li *ngFor="let step of missingVerificationSteps" class="flex items-start gap-3">
+                  <i class="fa-solid fa-circle-exclamation text-amber-500 mt-0.5" aria-hidden="true"></i>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm dark:text-white">{{ step.label }}</p>
+                    <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">{{ step.hint }}</p>
+                  </div>
+                  <button type="button" (click)="fixVerificationStep(step.key)"
+                          class="shrink-0 inline-flex items-center gap-1 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-medium px-3 py-1.5 transition">
+                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>Go there
+                  </button>
+                </li>
+              </ul>
+            </div>
+
             <button
               type="button"
               (click)="requestVerification()"
-              [disabled]="isRequestingVerification"
+              [disabled]="isRequestingVerification || isSaving"
               class="bg-green-500 hover:bg-green-600 text-white px-6 py-2 rounded-full transition shadow disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mx-auto"
             >
               <span *ngIf="isRequestingVerification" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span>
               <i class="fa-solid fa-user-check" *ngIf="!isRequestingVerification"></i>
-              {{ isRequestingVerification ? 'Requesting...' : 'Request Verification' }}
+              {{ isRequestingVerification ? 'Saving and requesting...' : 'Save & Request Verification' }}
             </button>
           </div>
 

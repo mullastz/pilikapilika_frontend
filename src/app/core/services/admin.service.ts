@@ -132,6 +132,11 @@ export class AdminService {
     return this.api.post<{ message: string; data: Agent }>(`admin/agents/${id}/verify`, {});
   }
 
+  /** Re-applies an agent's verification (repairs an earlier one that only partly went through). */
+  reverifyAgent(id: number): Observable<{ message: string; data: { agent: AdminAgentWithProfile } }> {
+    return this.api.post<{ message: string; data: { agent: AdminAgentWithProfile } }>(`admin/agents/${id}/reverify`, {});
+  }
+
   rejectAgent(id: number): Observable<{ message: string; data: Agent }> {
     return this.api.post<{ message: string; data: Agent }>(`admin/agents/${id}/reject`, {});
   }

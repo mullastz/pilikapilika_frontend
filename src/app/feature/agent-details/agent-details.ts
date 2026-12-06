@@ -1,8 +1,9 @@
 import { AgentShare } from '../../shared/components/agent-share/agent-share';
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
+import { Observable, finalize, switchMap, tap, throwError } from 'rxjs';
 import { AgentService } from '../../core/services/agent.service';
 import { AuthService } from '../../core/services/auth.service';
 import { UserService } from '../../core/services/user.service';
@@ -17,6 +18,17 @@ import {
 } from '../../shared/agent-profile/agent-profile-fields';
 
 export { normalizeSocialLink };
+
+/** Same keys as the API's verification requirements (User::VERIFICATION_REQUIREMENTS). */
+type VerificationStepKey = 'base_price' | 'avg_delivery_time' | 'specializations' | 'transport_methods' | 'local_address' | 'abroad_address';
+interface VerificationStep { key: VerificationStepKey; short: string; label: string; hint: string; done: boolean; }
+
+/** "a base delivery price, at least one specialization and an abroad address" */
+function describeSteps(steps: VerificationStep[]): string {
+  const names = steps.map(step => step.short);
+  const last = names.pop() ?? '';
+  return names.length ? `${names.join(', ')} and ${last}` : last;
+}
 
 @Component({
   selector: 'app-agent-details',
@@ -37,10 +49,102 @@ export class AgentDetails implements OnInit {
   verificationCancelled = false;
 
   hasRequiredAddresses = false;
+  hasLocalAddress = false;
+  hasAbroadAddress = false;
+  /** False until the address list has loaded, so steps are not shown as missing too early. */
+  addressesLoaded = false;
+  /** Set once the agent tries to save or request: shows "required" messages under empty choices. */
+  profileSubmitted = false;
+
+  @ViewChild(AgentAddresses) private addressesSection?: AgentAddresses;
+  @ViewChild('basePriceInput') private basePriceInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('avgDeliveryInput') private avgDeliveryInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('specializationsSection') private specializationsSection?: ElementRef<HTMLElement>;
+  @ViewChild('transportSection') private transportSection?: ElementRef<HTMLElement>;
 
   onAddressesChanged(addresses: Address[]): void {
-    this.hasRequiredAddresses = addresses.some(a => a.address_type === 'local') && addresses.some(a => a.address_type === 'abroad');
+    this.hasLocalAddress = addresses.some(a => a.address_type === 'local');
+    this.hasAbroadAddress = addresses.some(a => a.address_type === 'abroad');
+    this.hasRequiredAddresses = this.hasLocalAddress && this.hasAbroadAddress;
+    this.addressesLoaded = true;
     this.refreshProfileCompletion();
+  }
+
+  /**
+   * Everything an admin checks before verifying an agent (the same rules as the API), using
+   * what is on screen now: Request Verification saves the form before sending the request.
+   */
+  get verificationSteps(): VerificationStep[] {
+    const value = this.agentForm.getRawValue();
+    return [
+      { key: 'base_price', short: 'a base delivery price', label: 'Set your base delivery price', hint: 'The starting price customers see on your profile.', done: value.base_price !== null && value.base_price !== '' },
+      { key: 'avg_delivery_time', short: 'an average delivery time', label: 'Add your average delivery time', hint: 'How long a delivery usually takes, for example 7-10 days.', done: !!String(value.avg_delivery_time ?? '').trim() },
+      { key: 'specializations', short: 'at least one specialization', label: 'Choose at least one specialization', hint: 'The kinds of goods you handle.', done: this.selectedSpecializations.length > 0 },
+      { key: 'transport_methods', short: 'at least one transport method', label: 'Choose at least one transport method', hint: 'How you ship goods to Tanzania.', done: this.selectedTransport.length > 0 },
+      { key: 'local_address', short: 'a local address', label: 'Add a Local Address (in Tanzania)', hint: 'Where your customers collect or receive their parcels.', done: this.hasLocalAddress },
+      { key: 'abroad_address', short: 'an abroad address', label: 'Add an Abroad Address', hint: "Where customers' goods are received before shipping to Tanzania.", done: this.hasAbroadAddress },
+    ];
+  }
+
+  get missingVerificationSteps(): VerificationStep[] {
+    return this.verificationSteps.filter(step => !step.done);
+  }
+
+  /** Take the agent to the field that completes a step. */
+  fixVerificationStep(key: VerificationStepKey): void {
+    switch (key) {
+      case 'base_price':
+      case 'avg_delivery_time':
+        this.agentForm.get(key)?.markAsTouched();
+        this.cdr.detectChanges();
+        this.focusElement(key === 'base_price' ? this.basePriceInput : this.avgDeliveryInput);
+        return;
+      case 'specializations':
+        this.focusSection(this.specializationsSection);
+        return;
+      case 'transport_methods':
+        this.focusSection(this.transportSection);
+        return;
+      case 'local_address':
+      case 'abroad_address':
+        if (!this.selectedTransport.length) {
+          // Addresses are tied to a transport method, so that has to be chosen first.
+          this.toastService.info('Choose at least one transport method first, then add the address.');
+          this.focusSection(this.transportSection);
+          return;
+        }
+        this.addressesSection?.showAddAddressForm(key === 'local_address' ? 'local' : 'abroad');
+        return;
+    }
+  }
+
+  private focusElement(element?: ElementRef<HTMLElement>): void {
+    element?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element?.nativeElement.focus({ preventScroll: true });
+  }
+
+  /** Scroll to a group of checkboxes and focus the first one. */
+  private focusSection(section?: ElementRef<HTMLElement>): void {
+    section?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    section?.nativeElement.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus({ preventScroll: true });
+  }
+
+  /** Tell the agent what is missing and take them to the first one. Returns false when something is missing. */
+  private guideToMissingSteps(action: string, missing = this.missingVerificationSteps): boolean {
+    if (!missing.length) return true;
+    this.profileSubmitted = true;
+    this.toastService.error(`${action}, add ${describeSteps(missing)}. We've taken you to the first one.`);
+    this.fixVerificationStep(missing[0].key);
+    return false;
+  }
+
+  /** Field errors (e.g. an invalid phone number) block saving: show them and stop. */
+  private profileFormIsValid(): boolean {
+    if (this.agentForm.valid) return true;
+    this.agentForm.markAllAsTouched();
+    this.toastService.error('Please fix the highlighted fields in your profile.');
+    this.cdr.detectChanges();
+    return false;
   }
 
   selectedSpecializations: string[] = [];
@@ -67,7 +171,7 @@ export class AgentDetails implements OnInit {
       availability_status: ['available'],
       base_price:           [null, [Validators.required, Validators.min(0)]],
       currency:             ['TZS'],
-      avg_delivery_time:    ['',   Validators.maxLength(50)],
+      avg_delivery_time:    ['',   [Validators.required, Validators.maxLength(50)]],
       bio:                  ['',   Validators.maxLength(1000)],
       contact_phone:        ['',   Validators.pattern(PHONE_PATTERN)],
       whatsapp:             ['',   Validators.pattern(PHONE_PATTERN)],
@@ -139,24 +243,39 @@ export class AgentDetails implements OnInit {
     });
   }
 
+  /** Saves the profile on screen first, so the request is checked against what the agent filled in. */
   requestVerification(): void {
-    if (!this.hasRequiredAddresses) {
-      this.toastService.error('Add both a Local Address and an Abroad Address before requesting verification.');
+    if (this.isRequestingVerification || this.isSaving) return;
+    if (!this.addressesLoaded) {
+      this.toastService.info('Your addresses are still loading. Please try again in a moment.');
       return;
     }
+    if (!this.guideToMissingSteps('Before requesting verification')) return;
+    if (!this.profileFormIsValid()) return;
+
     this.isRequestingVerification = true;
     this.cdr.detectChanges();
 
-    this.agentService.requestVerification().subscribe({
-      next: () => {
+    this.saveProfile().pipe(
+      switchMap(() => this.agentService.requestVerification()),
+      finalize(() => {
         this.isRequestingVerification = false;
-        this.toastService.success('Verification request submitted! An admin will review your profile.');
+        this.cdr.detectChanges();
+      }),
+    ).subscribe({
+      next: () => {
+        this.toastService.success('Profile saved and verification requested! An admin will review your profile.');
         this.loadAgentProfile();
       },
       error: (err) => {
-        this.isRequestingVerification = false;
-        this.toastService.error(err.error?.message || 'Failed to submit verification request. Please try again.');
-        this.cdr.detectChanges();
+        // The server found something missing (e.g. an address deleted in another tab): take them to it.
+        const keys: string[] = Array.isArray(err.error?.errors?.requirements) ? err.error.errors.requirements : [];
+        const steps = this.verificationSteps.filter(step => keys.includes(step.key));
+        if (steps.length) {
+          this.guideToMissingSteps('Before requesting verification', steps);
+        } else {
+          this.toastService.error(err.error?.message || 'Failed to submit verification request. Please try again.');
+        }
       },
     });
   }
@@ -203,31 +322,33 @@ export class AgentDetails implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.agentForm.invalid) {
-      this.agentForm.markAllAsTouched();
-      return;
-    }
-
-    if (!this.hasRequiredAddresses) {
-      this.toastService.error('Add both a Local Address and an Abroad Address before saving your agent profile.');
-      return;
-    }
+    if (this.isSaving || this.isRequestingVerification) return;
+    if (!this.guideToMissingSteps('Before saving your agent profile')) return;
+    if (!this.profileFormIsValid()) return;
 
     this.isSaving = true;
+    this.saveProfile().pipe(
+      finalize(() => {
+        this.isSaving = false;
+        this.cdr.detectChanges();
+      }),
+    ).subscribe({
+      next: () => this.toastService.success('Agent profile updated successfully!'),
+      error: (err: any) => this.toastService.error(err.error?.message || 'Failed to update agent profile. Please try again.'),
+    });
+  }
+
+  /** Saves the form and the selected options; used by Save Changes and Request Verification. */
+  private saveProfile(): Observable<AgentProfileResponse> {
+    const userId = this.user?.id;
+    if (!userId) return throwError(() => ({ error: { message: 'User ID not found' } }));
+
     const formValue = this.agentForm.getRawValue();
-    const userId    = this.user?.id;
-
-    if (!userId) {
-      this.isSaving = false;
-      this.toastService.error('User ID not found');
-      return;
-    }
-
     const agentUpdateData: UpdateAgentProfileRequest = {
       availability_status: formValue.availability_status,
       base_price: formValue.base_price,
       currency: formValue.currency,
-      avg_delivery_time: formValue.avg_delivery_time || null,
+      avg_delivery_time: formValue.avg_delivery_time?.trim() || null,
       bio: formValue.bio || null,
       contact_phone: formValue.contact_phone?.trim() || null,
       whatsapp: formValue.whatsapp?.trim() || null,
@@ -238,23 +359,14 @@ export class AgentDetails implements OnInit {
       transport_methods: this.selectedTransport,
     };
 
-    this.agentService.updateAgentProfile(userId, agentUpdateData).subscribe({
-      next: (response: AgentProfileResponse) => {
-        this.isSaving = false;
+    return this.agentService.updateAgentProfile(userId, agentUpdateData).pipe(
+      tap((response: AgentProfileResponse) => {
         this.agent = response.data;
         this.user  = response.data;
         this.populateForm(response.data);
-        this.toastService.success('Agent profile updated successfully!');
-        // Refresh profile completion status after agent profile update
         this.refreshProfileCompletion();
-        this.cdr.detectChanges();
-      },
-      error: (err: any) => {
-        this.isSaving = false;
-        this.toastService.error(err.error?.message || 'Failed to update agent profile. Please try again.');
-        this.cdr.detectChanges();
-      },
-    });
+      }),
+    );
   }
 
   goBack(): void { this.location.back(); }

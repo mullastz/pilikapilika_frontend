@@ -150,7 +150,33 @@
           <div class="space-y-1 text-sm">
             <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Phone</span><span class="text-gray-900 dark:text-white text-right">{{ agent.phone || '-' }}</span></div>
             <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Location</span><span class="text-gray-900 dark:text-white text-right">{{ locationOf(agent) }}</span></div>
-            <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Verified</span><span class="text-gray-900 dark:text-white">{{ agent.is_agent_verified ? 'Yes' : (agent.agent_verification_requested_at ? 'Pending' : 'No') }}</span></div>
+            @let state = verificationState(agent);
+            @let status = verificationLabels[state];
+            <div class="py-2 border-b border-gray-100 dark:border-gray-700">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-gray-500">Verification</span>
+                <span class="inline-flex items-center gap-1.5 text-gray-900 dark:text-white">
+                  <i [class]="status.icon" aria-hidden="true"></i>{{ status.text }}
+                </span>
+              </div>
+              @if (status.hint) {
+                <p class="text-xs mt-1" [class.text-amber-700]="state === 'partial'" [class.dark:text-amber-400]="state === 'partial'" [class.text-gray-500]="state !== 'partial'">{{ status.hint }}</p>
+              }
+              <div class="flex flex-wrap items-center justify-between gap-2 mt-2">
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  {{ state === 'verified' || state === 'partial'
+                    ? 'Re-verify re-applies the verification if anything went wrong with it before.'
+                    : 'Verify checks the profile details and addresses first.' }}
+                </p>
+                <button type="button" (click)="onReverify(agent)" [disabled]="reverifying() !== null" [attr.aria-busy]="reverifying() === agent.id"
+                        class="shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium text-white transition disabled:opacity-60 disabled:cursor-not-allowed"
+                        [class.bg-amber-500]="state === 'partial'" [class.hover:bg-amber-600]="state === 'partial'"
+                        [class.bg-green-600]="state !== 'partial'" [class.hover:bg-green-700]="state !== 'partial'">
+                  <i class="fa-solid" [class.fa-rotate]="reverifying() !== agent.id" [class.fa-circle-notch]="reverifying() === agent.id" [class.fa-spin]="reverifying() === agent.id" aria-hidden="true"></i>
+                  {{ reverifying() === agent.id ? 'Verifying...' : reverifyActionLabel(state) }}
+                </button>
+              </div>
+            </div>
             <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Joined</span><span class="text-gray-900 dark:text-white">{{ agent.created_at | date:'mediumDate' }}</span></div>
 
             @if (agent.agent_profile; as profile) {
@@ -225,7 +251,7 @@
           <app-admin-account-form [user]="agent" [allowRoleChange]="false" (saved)="onSaved()" (cancelled)="closeModal()" />
         }
         @case ('profile') {
-          <app-admin-agent-profile-editor [agentId]="agent.id" (saved)="onSaved()" (cancelled)="closeModal()" />
+          <app-admin-agent-profile-editor [agentId]="agent.id" (saved)="onSaved()" (reverified)="onEditorReverified($event)" (cancelled)="closeModal()" />
         }
       }
     </div>

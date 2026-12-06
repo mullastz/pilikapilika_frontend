@@ -130,18 +130,27 @@
         </div>
       </fieldset>
 
-      <!-- VERIFICATION (read-only; use Verify / Reject on the Pending tab) -->
+      <!-- VERIFICATION: status, plus Re-verify for verifications that went wrong before -->
       <div class="sm:col-span-2">
         <p class="text-sm text-gray-500 dark:text-gray-400">Verification Status</p>
-        <div class="w-full mt-1 p-3 rounded-xl bg-gray-200 dark:bg-[#222] flex items-center gap-2 text-sm">
-          @if (isVerified) {
-            <i class="fa-solid fa-check-circle text-green-500" aria-hidden="true"></i><span class="dark:text-gray-300">Verified</span>
-          } @else if (isPending) {
-            <i class="fa-solid fa-clock text-yellow-500" aria-hidden="true"></i><span class="dark:text-gray-300">Pending verification, review it on the Pending Verification tab</span>
-          } @else {
-            <i class="fa-solid fa-circle-exclamation text-gray-400" aria-hidden="true"></i><span class="dark:text-gray-300">Not verified</span>
-          }
-        </div>
+        @if (verificationStatus; as status) {
+          <div class="w-full mt-1 p-3 rounded-xl bg-gray-200 dark:bg-[#222] text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2 dark:text-gray-300"><i [class]="status.icon" aria-hidden="true"></i>{{ status.text }}</span>
+              <button type="button" (click)="reverify()" [disabled]="reverifying() || saving()" [attr.aria-busy]="reverifying()"
+                      class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium text-white transition disabled:opacity-60 disabled:cursor-not-allowed"
+                      [class.bg-amber-500]="verificationState === 'partial'" [class.hover:bg-amber-600]="verificationState === 'partial'"
+                      [class.bg-green-600]="verificationState !== 'partial'" [class.hover:bg-green-700]="verificationState !== 'partial'">
+                <i class="fa-solid" [class.fa-rotate]="!reverifying()" [class.fa-circle-notch]="reverifying()" [class.fa-spin]="reverifying()" aria-hidden="true"></i>
+                {{ reverifying() ? 'Verifying...' : reverifyLabel }}
+              </button>
+            </div>
+            @if (status.hint) {
+              <p class="text-xs mt-2" [class.text-amber-700]="verificationState === 'partial'" [class.dark:text-amber-400]="verificationState === 'partial'" [class.text-gray-500]="verificationState !== 'partial'">{{ status.hint }}</p>
+            }
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Uses the saved profile: save your changes first.</p>
+          </div>
+        }
       </div>
     </div>
 

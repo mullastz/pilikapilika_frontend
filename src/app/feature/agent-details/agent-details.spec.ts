@@ -20,7 +20,7 @@ const agent: Agent = {
   base_price: 100,
   currency: 'TZS',
   transport_methods: ['sea'],
-  specializations: [],
+  specializations: ['Electronics'],
   availability_status: 'available',
   total_deliveries: 0,
   rating: 0,
@@ -46,7 +46,7 @@ const agent: Agent = {
   updated_at: '2026-10-27T12:00:00Z',
   price_per_km: null,
   max_delivery_distance: null,
-  avg_delivery_time: null,
+  avg_delivery_time: '7-10 days',
   bio: null,
   id_number: null,
   image: null,
@@ -57,11 +57,21 @@ describe('Agent profile receiving addresses', () => {
   let fixture: ComponentFixture<AgentDetails>;
   let component: AgentDetails;
   let addressService: Record<'getAddresses' | 'getCountries' | 'createAddress', ReturnType<typeof vi.fn>>;
-  let agentService: Record<'getAgentProfile' | 'updateAgentProfile', ReturnType<typeof vi.fn>>;
+  let agentService: Record<'getAgentProfile' | 'updateAgentProfile' | 'requestVerification', ReturnType<typeof vi.fn>>;
+  let toast: Record<'success' | 'error' | 'info', ReturnType<typeof vi.fn>>;
 
   beforeEach(async () => {
+    // jsdom does not implement scrolling.
+    Element.prototype.scrollIntoView ??= vi.fn();
     addressService = {
-      getAddresses: vi.fn(() => of({ data: [], statusCode: 200, message: 'Loaded' })),
+      // A complete agent: saving the profile needs a local and an abroad address.
+      getAddresses: vi.fn(() => of({
+        data: [
+          { id: 1, address_type: 'local', address_line: 'Kariakoo', transport_method: 'sea', is_default: true },
+          { id: 2, address_type: 'abroad', address_line: 'Guangzhou', transport_method: 'sea', is_default: false, country_id: 1, country: { id: 1, name: 'China', iso2: 'CN' } },
+        ],
+        statusCode: 200, message: 'Loaded',
+      })),
       getCountries: vi.fn(() => of({ data: [] })),
       createAddress: vi.fn(),
     };
@@ -72,7 +82,9 @@ describe('Agent profile receiving addresses', () => {
       updateAgentProfile: vi.fn(() =>
         of({ data: { ...agent, transport_methods: ['air'] }, statusCode: 200, message: 'Updated' }),
       ),
+      requestVerification: vi.fn(() => of({ message: 'Submitted', data: { status: 'pending' } })),
     };
+    toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [AgentDetails],
       providers: [
@@ -84,7 +96,7 @@ describe('Agent profile receiving addresses', () => {
           provide: UserService,
           useValue: { getProfile: () => of({ data: agent, profile: { is_complete: true } }) },
         },
-        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: ToastService, useValue: toast },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AgentDetails);
@@ -137,5 +149,59 @@ describe('Agent profile receiving addresses', () => {
     component.loadAgentProfile();
     await fixture.whenStable();
     expect(fixture.debugElement.query(By.directive(AgentAddresses))).toBeNull();
+  });
+
+  describe('verification requirements', () => {
+    const address = (id: number, address_type: 'local' | 'abroad') =>
+      ({ id, address_type, address_line: 'Street', transport_method: 'sea', is_default: false }) as never;
+    const requestButton = () =>
+      (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[])
+        .find(button => button.textContent?.includes('Request Verification'))!;
+    const checklist = () => fixture.nativeElement.querySelector('[aria-label="Verification requirements"]') as HTMLElement | null;
+
+    it('lists only what is missing and takes the agent there instead of sending the request', async () => {
+      component.onAddressesChanged([]);
+      component.agentForm.patchValue({ avg_delivery_time: '' });
+      fixture.detectChanges();
+      expect(checklist()!.textContent).toContain('Add your average delivery time');
+      expect(checklist()!.textContent).toContain('Add a Local Address');
+      expect(checklist()!.textContent).not.toContain('specialization');
+
+      requestButton().click();
+      await fixture.whenStable();
+
+      expect(agentService.updateAgentProfile).not.toHaveBeenCalled();
+      expect(agentService.requestVerification).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('an average delivery time, a local address and an abroad address'));
+      expect(component.agentForm.get('avg_delivery_time')!.touched).toBe(true);
+    });
+
+    it('opens the missing address form from the checklist', async () => {
+      component.onAddressesChanged([address(1, 'local')]);
+      fixture.detectChanges();
+      const buttons = Array.from(checklist()!.querySelectorAll('button')) as HTMLButtonElement[];
+      expect(buttons).toHaveLength(1);
+      buttons[0].click();
+      await fixture.whenStable();
+      const child = fixture.debugElement.query(By.directive(AgentAddresses)).componentInstance as AgentAddresses;
+      expect(child.showAddressForm).toBe(true);
+      expect(child.addressForm.controls.address_type.value).toBe('abroad');
+    });
+
+    it('asks for a transport method before an address', () => {
+      component.selectedTransport = [];
+      component.fixVerificationStep('local_address');
+      expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('transport method'));
+    });
+
+    it('hides the checklist when everything is filled in, then saves the profile before requesting', async () => {
+      expect(checklist()).toBeNull();
+      requestButton().click();
+      await fixture.whenStable();
+      expect(agentService.updateAgentProfile).toHaveBeenCalledTimes(1);
+      expect(agentService.requestVerification).toHaveBeenCalledTimes(1);
+      expect(agentService.updateAgentProfile.mock.invocationCallOrder[0])
+        .toBeLessThan(agentService.requestVerification.mock.invocationCallOrder[0]);
+    });
   });
 });
