@@ -16,6 +16,19 @@ export interface PageSeo {
 export const SITE_URL = 'https://pilikapilika.com';
 export const SITE_DESCRIPTION = 'Find agents for China to Tanzania cargo and shipping. Compare logistics services, discuss your shipment, and manage bookings with Pilikapilika.';
 
+/**
+ * Parcel invite links (/invite/:id?token=). Never indexed and never about the parcel itself:
+ * the link carries a private token. scripts/finalize-static.mjs puts the same preview in the
+ * static shell that WhatsApp/SMS link previews read, so keep the two in step.
+ */
+export const PARCEL_INVITE_SEO: PageSeo = {
+  title: 'Your parcel is ready to track | Pilikapilika',
+  description: 'Your logistics agent registered a parcel for you on Pilikapilika. Open the link to see its status and follow it until delivery.',
+  index: false,
+  image: `${SITE_URL}/assets/social/parcel-invite.jpg`,
+  imageAlt: 'Cargo by air and sea with Pilikapilika',
+};
+
 export function hasSearchFiltersInUrl(url: string): boolean {
   const params = new URL(url, SITE_URL).searchParams;
   return ['q', 'specialization', 'transport', 'min_price', 'max_price', 'currency', 'region_id', 'page']
@@ -52,6 +65,8 @@ export class SeoService {
           this.update({ title: 'How Pilikapilika Works | Find Agents & Book Shipments', description: 'Learn how to find a logistics agent, prepare your parcel, book a shipment, follow delivery updates, and confirm receipt with Pilikapilika.', path, index: true });
         } else if (path === '/contact-us') {
           this.update({ title: 'Contact Pilikapilika | Logistics Marketplace Support', description: 'Contact Pilikapilika for platform support and find help with agent discovery, shipment bookings, and delivery updates.', path, index: true });
+        } else if (/^\/invite\/[^/]+$/.test(path)) {
+          this.update(PARCEL_INVITE_SEO);
         } else if (!/^\/(agent|blog)\/[^/]+$/.test(path)) {
           this.privatePage();
         }

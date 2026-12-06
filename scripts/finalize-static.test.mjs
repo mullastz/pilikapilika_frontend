@@ -67,6 +67,32 @@ test('failed agent pages stay out of the sitemap and successful profiles win ove
   assert.ok(!redirects.includes('/agent/failed-agent/ /agent/failed-agent/ 200'));
 });
 
+test('parcel invite links open the app with a clean, private preview', async t => {
+  const { output, build } = await fixture(t);
+  await writeFile(join(output, 'index.csr.html'), [
+    '<!doctype html>', '<html lang="en">', '<head>', '  <meta charset="utf-8">', '  <title>Pilikapilika</title>',
+    '  <meta name="description" content="Generic">', '  <meta property="og:title" content="Pilikapilika | Find Logistics Agents">',
+    '  <meta name="twitter:title" content="Pilikapilika | Find Logistics Agents">', '  <meta name="robots" content="noindex, follow">',
+    '  <meta name="theme-color" content="#ff7800">', '</head>', '<body><app-root></app-root><script src="main-ABC.js"></script></body>', '</html>',
+  ].join('\n'));
+  await build();
+  const shell = await readFile(join(output, 'invite-shell.html'), 'utf8');
+  const redirects = await readFile(join(output, '_redirects'), 'utf8');
+  const headers = await readFile(join(output, '_headers'), 'utf8');
+  assert.match(redirects, /^\/invite\/\* \/invite-shell 200$/m);
+  assert.match(headers, /\/invite\/\*\n  X-Robots-Tag: noindex, follow/);
+  assert.match(shell, /<meta property="og:title" content="Your parcel is ready to track \| Pilikapilika">/);
+  assert.match(shell, /<meta property="og:image" content="https:\/\/pilikapilika\.com\/assets\/social\/parcel-invite\.jpg">/);
+  assert.match(shell, /<meta name="robots" content="noindex, nofollow">/);
+  // Each preview tag appears once, and the app itself is untouched.
+  for (const tag of ['<title>', 'property="og:title"', 'name="twitter:title"', 'name="description"', 'name="robots"']) {
+    assert.equal(shell.split(tag).length - 1, 1, tag);
+  }
+  assert.ok(!shell.includes('Find Logistics Agents'));
+  assert.ok(shell.includes('<meta name="theme-color" content="#ff7800">'));
+  assert.ok(shell.includes('<app-root></app-root><script src="main-ABC.js"></script>'));
+});
+
 test('packaging fails if a required public page was not prerendered', async t => {
   const { build } = await fixture(t, 'contact-us');
   await assert.rejects(build, /contact-us/);
