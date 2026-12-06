@@ -1,0 +1,95 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+    <div>
+      <label for="acc-firstname" class="text-sm text-gray-500 dark:text-gray-400">First Name <span class="text-red-500">*</span></label>
+      <input id="acc-firstname" type="text" formControlName="firstname" autocomplete="off"
+        class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500"
+        [class.ring-2]="showError('firstname')" [class.ring-red-500]="showError('firstname')" />
+      @if (showError('firstname')) { <p role="alert" class="text-red-500 text-xs mt-1">First name is required</p> }
+    </div>
+
+    <div>
+      <label for="acc-lastname" class="text-sm text-gray-500 dark:text-gray-400">Last Name <span class="text-red-500">*</span></label>
+      <input id="acc-lastname" type="text" formControlName="lastname" autocomplete="off"
+        class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500"
+        [class.ring-2]="showError('lastname')" [class.ring-red-500]="showError('lastname')" />
+      @if (showError('lastname')) { <p role="alert" class="text-red-500 text-xs mt-1">Last name is required</p> }
+    </div>
+
+    <div>
+      <label for="acc-gender" class="text-sm text-gray-500 dark:text-gray-400">Gender</label>
+      <select id="acc-gender" formControlName="gender"
+        class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer">
+        <option value="">Not set</option>
+        @for (option of genderOptions; track option) { <option [value]="option">{{ option }}</option> }
+      </select>
+    </div>
+
+    <div>
+      <label for="acc-email" class="text-sm text-gray-500 dark:text-gray-400">Email</label>
+      <input id="acc-email" type="email" [value]="user.email" readonly
+        class="w-full mt-1 p-3 rounded-xl bg-gray-200 dark:bg-[#222] text-gray-500 dark:text-gray-400 outline-none cursor-not-allowed" />
+      <p class="text-xs text-gray-400 mt-1">Email cannot be changed</p>
+    </div>
+
+    <div>
+      <label for="acc-phone" class="text-sm text-gray-500 dark:text-gray-400">Phone</label>
+      <input id="acc-phone" type="tel" inputmode="tel" formControlName="phone" placeholder="+255 712 345 678"
+        class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500"
+        [class.ring-2]="showError('phone')" [class.ring-red-500]="showError('phone')" />
+      @if (showError('phone')) { <p role="alert" class="text-red-500 text-xs mt-1">Enter a valid phone number, for example +255 712 345 678.</p> }
+    </div>
+
+    @if (allowRoleChange) {
+      <div>
+        <label for="acc-role" class="text-sm text-gray-500 dark:text-gray-400">Account Type</label>
+        @if (canChangeRole) {
+          <select id="acc-role" formControlName="role"
+            class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer">
+            @for (option of roleOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+          </select>
+          @if (roleChanged) {
+            <p class="text-xs text-yellow-700 dark:text-yellow-400 mt-1">
+              <i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>This changes what this person can access.
+            </p>
+          }
+        } @else {
+          <input id="acc-role" type="text" [value]="currentRoleLabel" readonly
+            class="w-full mt-1 p-3 rounded-xl bg-gray-200 dark:bg-[#222] text-gray-500 dark:text-gray-400 outline-none cursor-not-allowed" />
+          <p class="text-xs text-gray-400 mt-1">Admin accounts keep their account type</p>
+        }
+      </div>
+    }
+
+    <div>
+      <label for="acc-region" class="text-sm text-gray-500 dark:text-gray-400">Region</label>
+      <input id="acc-region" type="text" formControlName="region" placeholder="Enter region"
+        class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500" />
+    </div>
+
+    <div>
+      <label for="acc-district" class="text-sm text-gray-500 dark:text-gray-400">District</label>
+      <input id="acc-district" type="text" formControlName="district" placeholder="Enter district"
+        class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500" />
+    </div>
+
+    <div [class.sm:col-span-2]="allowRoleChange">
+      <label for="acc-ward" class="text-sm text-gray-500 dark:text-gray-400">Ward</label>
+      <input id="acc-ward" type="text" formControlName="ward"
+        class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500" />
+    </div>
+  </div>
+
+  @if (serverError()) {
+    <p role="alert" class="mt-4 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg p-3">{{ serverError() }}</p>
+  }
+
+  <div class="flex gap-3 mt-6">
+    <button type="button" (click)="cancelled.emit()" class="flex-1 px-4 py-2.5 bg-gray-200 dark:bg-[#333] text-gray-700 dark:text-gray-300 rounded-full hover:bg-gray-300 dark:hover:bg-[#444] transition">Cancel</button>
+    <button type="submit" [disabled]="saving()" class="flex-1 px-4 py-2.5 bg-orange-500 text-white rounded-full hover:bg-orange-600 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+      @if (saving()) { <span class="animate-spin rounded-full h-4 w-4 border-b-2 border-white" aria-hidden="true"></span> }
+      {{ saving() ? 'Saving...' : 'Save Changes' }}
+    </button>
+  </div>
+</form>

@@ -71,14 +71,14 @@
                 </td>
                 <td class="px-4 py-3 text-right">
                   <div class="flex items-center justify-end gap-2">
-                    <button (click)="onView(agent)" class="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition" title="View">
-                      <i class="fa-solid fa-eye"></i>
+                    <button (click)="openModal(agent, 'view')" class="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition" title="View details" aria-label="View details">
+                      <i class="fa-solid fa-eye" aria-hidden="true"></i>
                     </button>
-                    <button (click)="onEdit(agent)" class="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition" title="Edit">
-                      <i class="fa-solid fa-pen"></i>
+                    <button (click)="openModal(agent, 'account')" class="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition" title="Edit account details" aria-label="Edit account details">
+                      <i class="fa-solid fa-user-pen" aria-hidden="true"></i>
                     </button>
-                    <button (click)="onEditProfile(agent)" class="p-1.5 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 rounded-lg transition" title="Edit Profile">
-                      <i class="fa-solid fa-id-card"></i>
+                    <button (click)="openModal(agent, 'profile')" class="p-1.5 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 rounded-lg transition" title="Edit agent profile" aria-label="Edit agent profile">
+                      <i class="fa-solid fa-id-card" aria-hidden="true"></i>
                     </button>
                   </div>
                 </td>
@@ -125,166 +125,107 @@
   }
 </div>
 
-<!-- Agent Modal -->
+<!-- Agent Modal: details, account details, or agent profile -->
 @if (modalMode() !== 'none' && selectedAgent(); as agent) {
   <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" (click)="closeModal()">
-    <div class="bg-white dark:bg-[#1a1a1a] rounded-2xl p-6 max-w-lg w-full shadow-2xl max-h-[80vh] overflow-y-auto" (click)="$event.stopPropagation()">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ modalMode() === 'view' ? 'Agent Details' : 'Edit Agent' }}</h3>
-        <button (click)="closeModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><i class="fa-solid fa-times"></i></button>
+    <div
+      class="bg-white dark:bg-[#1a1a1a] rounded-2xl p-6 w-full shadow-2xl max-h-[90vh] overflow-y-auto"
+      [class.max-w-lg]="modalMode() === 'view'"
+      [class.max-w-2xl]="modalMode() !== 'view'"
+      role="dialog" aria-modal="true" aria-labelledby="agent-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between gap-4 mb-5">
+        <div>
+          <h3 id="agent-modal-title" class="text-lg font-semibold text-gray-900 dark:text-white">{{ modalTitle() }}</h3>
+          <p class="text-sm text-gray-500 dark:text-gray-400">{{ agent.firstname }} {{ agent.lastname }} · {{ agent.email }}</p>
+        </div>
+        <button (click)="closeModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" aria-label="Close"><i class="fa-solid fa-times" aria-hidden="true"></i></button>
       </div>
 
-      @if (modalMode() === 'view') {
-        <div class="space-y-3 text-sm">
-          <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">ID</span><span class="text-gray-900 dark:text-white">{{ agent.id }}</span></div>
-          <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Name</span><span class="text-gray-900 dark:text-white">{{ agent.firstname }} {{ agent.lastname }}</span></div>
-          <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Email</span><span class="text-gray-900 dark:text-white">{{ agent.email }}</span></div>
-          <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Phone</span><span class="text-gray-900 dark:text-white">{{ agent.phone || '-' }}</span></div>
-          <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Region</span><span class="text-gray-900 dark:text-white">{{ agent.region || '-' }}</span></div>
-          <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">District</span><span class="text-gray-900 dark:text-white">{{ agent.district || '-' }}</span></div>
-          <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Verified</span><span class="text-gray-900 dark:text-white">{{ agent.is_agent_verified ? 'Yes' : 'No' }}</span></div>
-          <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Joined</span><span class="text-gray-900 dark:text-white">{{ agent.created_at | date:'medium' }}</span></div>
-          @if (agent.agentProfile) {
-            <div class="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
-              <p class="font-medium text-gray-900 dark:text-white mb-2">Agent Profile</p>
-              <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Bio</span><span class="text-gray-900 dark:text-white">{{ agent.agentProfile.bio || '-' }}</span></div>
-              <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Base Price</span><span class="text-gray-900 dark:text-white">{{ agent.agentProfile.base_price || '-' }}</span></div>
-              <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Price per KM</span><span class="text-gray-900 dark:text-white">{{ agent.agentProfile.price_per_km || '-' }}</span></div>
-              <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Max Distance</span><span class="text-gray-900 dark:text-white">{{ agent.agentProfile.max_delivery_distance || '-' }} km</span></div>
-              <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Rating</span><span class="text-gray-900 dark:text-white">{{ agent.agentProfile.rating || 'N/A' }} ({{ agent.agentProfile.total_reviews || 0 }} reviews)</span></div>
-              <div class="flex justify-between py-2"><span class="text-gray-500">Total Deliveries</span><span class="text-gray-900 dark:text-white">{{ agent.agentProfile.total_deliveries || 0 }}</span></div>
-            </div>
-          }
-        </div>
-      }
+      @switch (modalMode()) {
+        @case ('view') {
+          <div class="space-y-1 text-sm">
+            <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Phone</span><span class="text-gray-900 dark:text-white text-right">{{ agent.phone || '-' }}</span></div>
+            <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Location</span><span class="text-gray-900 dark:text-white text-right">{{ locationOf(agent) }}</span></div>
+            <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Verified</span><span class="text-gray-900 dark:text-white">{{ agent.is_agent_verified ? 'Yes' : (agent.agent_verification_requested_at ? 'Pending' : 'No') }}</span></div>
+            <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Joined</span><span class="text-gray-900 dark:text-white">{{ agent.created_at | date:'mediumDate' }}</span></div>
 
-      @if (modalMode() === 'edit') {
-        <div class="space-y-3">
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-medium text-gray-500 mb-1">First Name</label><input [(ngModel)]="agent.firstname" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" /></div>
-            <div><label class="block text-xs font-medium text-gray-500 mb-1">Last Name</label><input [(ngModel)]="agent.lastname" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" /></div>
-          </div>
-          <div><label class="block text-xs font-medium text-gray-500 mb-1">Email</label><input [(ngModel)]="agent.email" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" /></div>
-          <div><label class="block text-xs font-medium text-gray-500 mb-1">Phone</label><input [(ngModel)]="agent.phone" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" /></div>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-medium text-gray-500 mb-1">Region</label><input [(ngModel)]="agent.region" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" /></div>
-            <div><label class="block text-xs font-medium text-gray-500 mb-1">District</label><input [(ngModel)]="agent.district" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" /></div>
-          </div>
-        </div>
-        <div class="flex gap-3 mt-6">
-          <button (click)="closeModal()" class="flex-1 px-4 py-2 bg-gray-200 dark:bg-[#333] text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 transition">Cancel</button>
-          <button (click)="saveAgentEdit()" class="flex-1 px-4 py-2 bg-[#FF7800] text-white rounded-lg hover:bg-orange-600 transition">Save</button>
-        </div>
-      }
-    </div>
-  </div>
-}
-
-<!-- Edit Agent Profile Modal -->
-@if (profileModalOpen() && selectedProfile(); as profile) {
-  <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" (click)="closeProfileModal()">
-    <div class="bg-white dark:bg-[#1a1a1a] rounded-2xl p-6 max-w-2xl w-full shadow-2xl max-h-[85vh] overflow-y-auto" (click)="$event.stopPropagation()">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Edit Agent Profile</h3>
-        <button (click)="closeProfileModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><i class="fa-solid fa-times"></i></button>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Availability Status</label>
-          <select [(ngModel)]="profile.availability_status" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200">
-            <option [ngValue]="null">Select status</option>
-            <option value="available">Available</option>
-            <option value="busy">Busy</option>
-            <option value="offline">Offline</option>
-          </select>
-        </div>
-
-        <div class="grid grid-cols-3 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Base Price</label>
-            <input [(ngModel)]="profile.base_price" type="number" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Price per KM</label>
-            <input [(ngModel)]="profile.price_per_km" type="number" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Currency</label>
-            <select [(ngModel)]="profile.currency" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200">
-              <option [ngValue]="null">Select currency</option>
-              <option value="TZS">TZS</option>
-              <option value="USD">USD</option>
-              <option value="EUR">EUR</option>
-              <option value="GBP">GBP</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Max Delivery Distance (km)</label>
-            <input [(ngModel)]="profile.max_delivery_distance" type="number" min="0" step="0.01" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Avg Delivery Time (min)</label>
-            <input [(ngModel)]="profile.avg_delivery_time" type="number" min="0" step="1" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Bio</label>
-          <textarea [(ngModel)]="profile.bio" rows="3" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200"></textarea>
-        </div>
-
-        <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Specializations</label>
-          <div class="flex flex-wrap gap-2 mb-2">
-            @for (tag of profile.specializations; track $index) {
-              <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 text-xs">
-                {{ tag }}
-                <button (click)="removeTag('specializations', $index)" class="text-orange-700 dark:text-orange-300 hover:text-orange-900 dark:hover:text-orange-100" type="button">
-                  <i class="fa-solid fa-times"></i>
-                </button>
-              </span>
+            @if (agent.agent_profile; as profile) {
+              <p class="font-medium text-gray-900 dark:text-white pt-4 pb-1">Agent Profile</p>
+              <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Availability</span><span class="text-gray-900 dark:text-white capitalize">{{ profile.availability_status || '-' }}</span></div>
+              <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Base Price</span><span class="text-gray-900 dark:text-white">{{ profile.base_price != null ? (profile.currency || 'TZS') + ' ' + (profile.base_price | number) : '-' }}</span></div>
+              <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Avg. Delivery Time</span><span class="text-gray-900 dark:text-white">{{ profile.avg_delivery_time || '-' }}</span></div>
+              <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Transport</span><span class="text-gray-900 dark:text-white text-right">{{ transportSummary(profile.transport_methods) }}</span></div>
+              <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Specializations</span><span class="text-gray-900 dark:text-white text-right">{{ listOrDash(profile.specializations) }}</span></div>
+              <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Contact Phone</span><span class="text-gray-900 dark:text-white">{{ profile.contact_phone || '-' }}</span></div>
+              <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">WhatsApp</span><span class="text-gray-900 dark:text-white">{{ profile.whatsapp || '-' }}</span></div>
+              <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Rating</span><span class="text-gray-900 dark:text-white">{{ profile.rating || '0.0' }} / 5 ({{ profile.total_reviews || 0 }} reviews)</span></div>
+              <div class="flex justify-between gap-4 py-2 border-b border-gray-100 dark:border-gray-700"><span class="text-gray-500">Total Deliveries</span><span class="text-gray-900 dark:text-white">{{ profile.total_deliveries || 0 }}</span></div>
+              @if (profile.bio) {
+                <div class="py-2"><p class="text-gray-500 mb-1">About</p><p class="text-gray-900 dark:text-white whitespace-pre-line">{{ profile.bio }}</p></div>
+              }
+            } @else {
+              <p class="pt-4 text-gray-500 dark:text-gray-400">This agent hasn't filled in their agent profile yet.</p>
             }
-          </div>
-          <input #specInput (keydown.enter)="addTag('specializations', specInput.value, specInput)" placeholder="Add specialization and press Enter" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" />
-        </div>
 
-        <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Transport Methods</label>
-          <div class="flex flex-wrap gap-2 mb-2">
-            @for (tag of profile.transport_methods; track $index) {
-              <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 text-xs">
-                {{ tag }}
-                <button (click)="removeTag('transport_methods', $index)" class="text-blue-700 dark:text-blue-300 hover:text-blue-900 dark:hover:text-blue-100" type="button">
-                  <i class="fa-solid fa-times"></i>
-                </button>
-              </span>
-            }
-          </div>
-          <input #transportInput (keydown.enter)="addTag('transport_methods', transportInput.value, transportInput)" placeholder="Add transport method and press Enter" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" />
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">ID Number</label>
-            <input [(ngModel)]="profile.id_number" class="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-gray-500 mb-1">Verification Status</label>
-            <div class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-[#222] text-sm text-gray-700 dark:text-gray-200">
-              {{ profile.is_verified ? 'Verified' : 'Not Verified' }}
+            <!-- ADDRESSES (formerly the separate Addresses tab) -->
+            <div class="pt-5">
+              <p class="font-medium text-gray-900 dark:text-white mb-2">Addresses</p>
+              @if (detailLoading()) {
+                <div class="space-y-2" aria-label="Loading addresses">
+                  <div class="h-14 bg-gray-100 dark:bg-[#222] rounded-xl animate-pulse"></div>
+                  <div class="h-14 bg-gray-100 dark:bg-[#222] rounded-xl animate-pulse"></div>
+                </div>
+              } @else if (detailError()) {
+                <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+                  {{ detailError() }}
+                  <button type="button" (click)="loadDetails(agent.id)" class="underline ml-1">Try again</button>
+                </p>
+              } @else if (!agent.addresses?.length) {
+                <p class="text-gray-500 dark:text-gray-400">No addresses added yet.</p>
+              } @else {
+                @for (group of addressGroups(agent); track group.title) {
+                  @if (group.items.length) {
+                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mt-3 mb-1.5">
+                      <i [class]="group.icon + ' mr-1'" aria-hidden="true"></i>{{ group.title }}
+                    </p>
+                    <ul class="space-y-2">
+                      @for (address of group.items; track address.id) {
+                        <li class="p-3 rounded-xl bg-gray-50 dark:bg-[#222]">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-medium text-gray-900 dark:text-white">{{ address.label || 'Address' }}</span>
+                            @if (address.is_default) {
+                              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">Default</span>
+                            }
+                            @if (address.transport_method) {
+                              <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">{{ transportSummary([address.transport_method]) }}</span>
+                            }
+                            @if (address.country?.name) {
+                              <span class="text-xs text-gray-500 dark:text-gray-400">{{ address.country?.name }}</span>
+                            }
+                          </div>
+                          <p class="text-gray-600 dark:text-gray-300 mt-1 whitespace-pre-line">{{ address.address_line }}</p>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              }
             </div>
           </div>
-        </div>
-      </div>
-
-      <div class="flex gap-3 mt-6">
-        <button (click)="closeProfileModal()" class="flex-1 px-4 py-2 bg-gray-200 dark:bg-[#333] text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 transition">Cancel</button>
-        <button (click)="saveProfile()" class="flex-1 px-4 py-2 bg-[#FF7800] text-white rounded-lg hover:bg-orange-600 transition">Save Profile</button>
-      </div>
+          <div class="flex gap-3 mt-6">
+            <button (click)="openModal(agent, 'account')" class="flex-1 px-4 py-2.5 bg-gray-200 dark:bg-[#333] text-gray-700 dark:text-gray-300 rounded-full hover:bg-gray-300 dark:hover:bg-[#444] transition">Edit Account</button>
+            <button (click)="openModal(agent, 'profile')" class="flex-1 px-4 py-2.5 bg-orange-500 text-white rounded-full hover:bg-orange-600 transition">Edit Agent Profile</button>
+          </div>
+        }
+        @case ('account') {
+          <app-admin-account-form [user]="agent" [allowRoleChange]="false" (saved)="onSaved()" (cancelled)="closeModal()" />
+        }
+        @case ('profile') {
+          <app-admin-agent-profile-editor [agentId]="agent.id" (saved)="onSaved()" (cancelled)="closeModal()" />
+        }
+      }
     </div>
   </div>
 }

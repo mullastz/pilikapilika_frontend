@@ -1,7 +1,7 @@
 import { AgentShare } from '../../shared/components/agent-share/agent-share';
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
-import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { AgentService } from '../../core/services/agent.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -10,26 +10,13 @@ import { Agent, AgentProfileResponse, User, UpdateAgentProfileRequest } from '..
 import { ToastService } from '../../core/services/toast.service';
 import { Address } from '../../core/services/address.service';
 import { AgentAddresses } from './agent-addresses/agent-addresses';
+import {
+  AGENT_CONTACT_ERRORS, AGENT_CURRENCIES, AGENT_PHONE_PATTERN as PHONE_PATTERN, AGENT_SPECIALIZATIONS,
+  AGENT_TRANSPORT_OPTIONS, AgentContactField, FACEBOOK_URL, INSTAGRAM_URL, formatWithCommas,
+  normalizeSocialLink, socialLinkValidator,
+} from '../../shared/agent-profile/agent-profile-fields';
 
-const PHONE_PATTERN = /^\+?[0-9][0-9\s\-()]{6,19}$/;
-const INSTAGRAM_URL = /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._\-\/]+\/?$/i;
-const FACEBOOK_URL = /^https:\/\/((www|m|web)\.)?(facebook|fb)\.com\/[A-Za-z0-9.\-_\/?=&%]+$/i;
-
-/** Accepts a full link, a link without https://, or a bare username/@handle, and returns an https link. */
-export function normalizeSocialLink(value: string | null | undefined, domain: string): string | null {
-  const input = (value || '').trim();
-  if (!input) return null;
-  if (/^https?:\/\//i.test(input)) return input.replace(/^http:\/\//i, 'https://');
-  if (/^((www|m|web)\.)?(instagram|facebook|fb)\.com\//i.test(input)) return `https://${input}`;
-  return `https://${domain}/${input.replace(/^@/, '')}`;
-}
-
-function socialLinkValidator(domain: string, pattern: RegExp): ValidatorFn {
-  return (control: AbstractControl) => {
-    const link = normalizeSocialLink(control.value, domain);
-    return !link || pattern.test(link) ? null : { socialLink: true };
-  };
-}
+export { normalizeSocialLink };
 
 @Component({
   selector: 'app-agent-details',
@@ -62,18 +49,9 @@ export class AgentDetails implements OnInit {
   /** Raw numeric strings kept in sync with the formatted inputs */
   basePriceRaw = '';
 
-  currencies = ['TZS', 'USD', 'EUR', 'GBP', 'KES', 'UGX'];
-
-  specializationOptions = [
-    'Electronics', 'Fashion', 'Home Appliances', 'Wholesale Sourcing',
-    'Documents', 'Food & Beverages', 'Medical Supplies', 'Furniture',
-    'Fragile Items', 'Same-Day Delivery',
-  ];
-
-  transportOptions = [
-    { value: 'air', label: 'Air Freight', icon: 'fa-solid fa-plane' },
-    { value: 'sea', label: 'Sea Freight', icon: 'fa-solid fa-ship' },
-  ];
+  currencies = AGENT_CURRENCIES;
+  specializationOptions = AGENT_SPECIALIZATIONS;
+  transportOptions = AGENT_TRANSPORT_OPTIONS;
 
   constructor(
     private location: Location,
@@ -100,15 +78,10 @@ export class AgentDetails implements OnInit {
   }
 
   /** Shows the contact-field error under an input once it has been touched. */
-  contactError(field: 'contact_phone' | 'whatsapp' | 'instagram' | 'facebook'): string {
+  contactError(field: AgentContactField): string {
     const control = this.agentForm.get(field);
     if (!control?.invalid || !control.touched) return '';
-    return {
-      contact_phone: 'Enter a valid phone number, for example +255 712 345 678.',
-      whatsapp: 'Enter a valid WhatsApp number including the country code, for example +255 712 345 678.',
-      instagram: 'Enter your Instagram username or a link such as https://instagram.com/youragency.',
-      facebook: 'Enter your Facebook page link, for example https://facebook.com/youragency.',
-    }[field];
+    return AGENT_CONTACT_ERRORS[field];
   }
 
   ngOnInit(): void {
@@ -118,11 +91,7 @@ export class AgentDetails implements OnInit {
   // ── Formatting helpers ──────────────────────────────────────────
 
   formatWithCommas(value: string | number | null | undefined): string {
-    if (value === null || value === undefined || value === '') return '';
-    const str = String(value).replace(/,/g, '');
-    const num = parseFloat(str);
-    if (isNaN(num)) return String(value);
-    return num.toLocaleString('en-US');
+    return formatWithCommas(value);
   }
 
   onBasePriceInput(event: Event): void {

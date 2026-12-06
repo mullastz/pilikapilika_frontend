@@ -1,0 +1,160 @@
+@if (loading()) {
+  <div class="flex justify-center py-10">
+    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500" aria-label="Loading agent profile"></div>
+  </div>
+} @else if (loadError()) {
+  <div class="text-center py-8">
+    <p role="alert" class="text-red-600 dark:text-red-400 mb-4">{{ loadError() }}</p>
+    <div class="flex justify-center gap-3">
+      <button type="button" (click)="cancelled.emit()" class="px-4 py-2 bg-gray-200 dark:bg-[#333] text-gray-700 dark:text-gray-300 rounded-full">Close</button>
+      <button type="button" (click)="load()" class="px-4 py-2 bg-orange-500 text-white rounded-full">Try again</button>
+    </div>
+  </div>
+} @else {
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (!agent()?.agent_profile) {
+      <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl p-3 mb-4 text-sm text-yellow-800 dark:text-yellow-300">
+        <i class="fa-solid fa-circle-info mr-1" aria-hidden="true"></i>
+        This agent hasn't filled in their profile yet. Saving creates it with the values below.
+      </div>
+    }
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+      <!-- AVAILABILITY -->
+      <div>
+        <label for="ape-availability" class="text-sm text-gray-500 dark:text-gray-400">Availability Status</label>
+        <select id="ape-availability" formControlName="availability_status"
+          class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500 cursor-pointer">
+          <option value="available">Available</option>
+          <option value="busy">Busy</option>
+          <option value="offline">Offline</option>
+        </select>
+      </div>
+
+      <!-- BASE PRICE -->
+      <div>
+        <label for="ape-base-price" class="text-sm text-gray-500 dark:text-gray-400">Base Delivery Price <span class="text-red-500">*</span></label>
+        <div class="flex gap-2 mt-1">
+          <select formControlName="currency" aria-label="Currency"
+            class="px-3 py-3 bg-gray-100 dark:bg-[#333] rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-orange-500">
+            @for (cur of currencies; track cur) { <option [value]="cur">{{ cur }}</option> }
+          </select>
+          <input id="ape-base-price" type="text" inputmode="numeric"
+            [value]="formatWithCommas(basePriceRaw)" (input)="onBasePriceInput($event)" placeholder="e.g. 5,000"
+            class="flex-1 min-w-0 p-3 bg-gray-100 dark:bg-[#333] rounded-xl text-sm dark:text-white outline-none focus:ring-2 focus:ring-orange-500"
+            [class.ring-2]="basePriceInvalid()" [class.ring-red-500]="basePriceInvalid()" />
+        </div>
+        @if (basePriceInvalid()) { <p role="alert" class="text-red-500 text-xs mt-1">Base price is required</p> }
+      </div>
+
+      <!-- AVG DELIVERY TIME -->
+      <div>
+        <label for="ape-delivery-time" class="text-sm text-gray-500 dark:text-gray-400">Avg. Delivery Time</label>
+        <input id="ape-delivery-time" type="text" formControlName="avg_delivery_time" placeholder="e.g. 30-45 mins"
+          class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500" />
+      </div>
+
+      <!-- ID NUMBER -->
+      <div>
+        <label for="ape-id-number" class="text-sm text-gray-500 dark:text-gray-400">ID/Verification Number</label>
+        <input id="ape-id-number" type="text" formControlName="id_number" placeholder="National ID or Passport"
+          class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500" />
+      </div>
+
+      <!-- BIO -->
+      <div class="sm:col-span-2">
+        <label for="ape-bio" class="text-sm text-gray-500 dark:text-gray-400">About / Bio</label>
+        <textarea id="ape-bio" formControlName="bio" rows="3" maxlength="1000"
+          class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500 resize-none"></textarea>
+      </div>
+
+      <!-- CONTACT & SOCIAL -->
+      <fieldset class="sm:col-span-2">
+        <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">Contact &amp; Social Links</legend>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-3">Shown as Call / WhatsApp / social buttons on the agent's public profile. Leave empty to hide.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="ape-contact-phone" class="text-sm text-gray-500 dark:text-gray-400"><i class="fa-solid fa-phone text-orange-500 mr-1" aria-hidden="true"></i>Phone number for calls</label>
+            <input id="ape-contact-phone" type="tel" inputmode="tel" formControlName="contact_phone" maxlength="30"
+              [placeholder]="agent()?.phone || '+255 712 345 678'"
+              class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500" />
+            <p class="text-xs text-gray-400 mt-1">If empty, the account phone number is used.</p>
+            @if (contactError('contact_phone'); as message) { <p role="alert" class="text-red-500 text-xs mt-1">{{ message }}</p> }
+          </div>
+          <div>
+            <label for="ape-whatsapp" class="text-sm text-gray-500 dark:text-gray-400"><i class="fa-brands fa-whatsapp text-green-500 mr-1" aria-hidden="true"></i>WhatsApp number</label>
+            <input id="ape-whatsapp" type="tel" inputmode="tel" formControlName="whatsapp" maxlength="30" placeholder="+255 712 345 678"
+              class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500" />
+            @if (contactError('whatsapp'); as message) { <p role="alert" class="text-red-500 text-xs mt-1">{{ message }}</p> }
+          </div>
+          <div>
+            <label for="ape-instagram" class="text-sm text-gray-500 dark:text-gray-400"><i class="fa-brands fa-instagram text-pink-500 mr-1" aria-hidden="true"></i>Instagram (optional)</label>
+            <input id="ape-instagram" type="text" formControlName="instagram" maxlength="255" placeholder="@youragency or https://instagram.com/youragency"
+              class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500" />
+            @if (contactError('instagram'); as message) { <p role="alert" class="text-red-500 text-xs mt-1">{{ message }}</p> }
+          </div>
+          <div>
+            <label for="ape-facebook" class="text-sm text-gray-500 dark:text-gray-400"><i class="fa-brands fa-facebook text-blue-600 mr-1" aria-hidden="true"></i>Facebook (optional)</label>
+            <input id="ape-facebook" type="text" formControlName="facebook" maxlength="255" placeholder="https://facebook.com/youragency"
+              class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-[#333] dark:text-white outline-none focus:ring-2 focus:ring-orange-500" />
+            @if (contactError('facebook'); as message) { <p role="alert" class="text-red-500 text-xs mt-1">{{ message }}</p> }
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- SPECIALIZATIONS -->
+      <fieldset class="sm:col-span-2">
+        <legend class="text-sm text-gray-500 dark:text-gray-400">Specializations</legend>
+        <div class="mt-2 flex flex-wrap gap-2">
+          @for (spec of specializationOptions; track spec) {
+            <label class="flex items-center gap-2 bg-gray-100 dark:bg-[#333] px-3 py-2 rounded-xl cursor-pointer hover:bg-gray-200 dark:hover:bg-[#222] transition">
+              <input type="checkbox" [checked]="isSpecializationSelected(spec)" (change)="toggleSpecialization(spec)" class="w-4 h-4 accent-orange-500" />
+              <span class="text-sm dark:text-white">{{ spec }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <!-- TRANSPORT -->
+      <fieldset class="sm:col-span-2">
+        <legend class="text-sm text-gray-500 dark:text-gray-400">Transport Methods</legend>
+        <div class="mt-2 flex flex-wrap gap-3">
+          @for (transport of transportOptions; track transport.value) {
+            <label class="flex items-center gap-2 bg-gray-100 dark:bg-[#333] px-4 py-2 rounded-xl cursor-pointer hover:bg-gray-200 dark:hover:bg-[#222] transition">
+              <input type="checkbox" [checked]="isTransportSelected(transport.value)" (change)="toggleTransport(transport.value)" class="w-4 h-4 accent-orange-500" />
+              <i [class]="transport.icon + ' text-orange-500'" aria-hidden="true"></i>
+              <span class="text-sm dark:text-white">{{ transport.label }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <!-- VERIFICATION (read-only; use Verify / Reject on the Pending tab) -->
+      <div class="sm:col-span-2">
+        <p class="text-sm text-gray-500 dark:text-gray-400">Verification Status</p>
+        <div class="w-full mt-1 p-3 rounded-xl bg-gray-200 dark:bg-[#222] flex items-center gap-2 text-sm">
+          @if (isVerified) {
+            <i class="fa-solid fa-check-circle text-green-500" aria-hidden="true"></i><span class="dark:text-gray-300">Verified</span>
+          } @else if (isPending) {
+            <i class="fa-solid fa-clock text-yellow-500" aria-hidden="true"></i><span class="dark:text-gray-300">Pending verification, review it on the Pending Verification tab</span>
+          } @else {
+            <i class="fa-solid fa-circle-exclamation text-gray-400" aria-hidden="true"></i><span class="dark:text-gray-300">Not verified</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (serverError()) {
+      <p role="alert" class="mt-4 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg p-3">{{ serverError() }}</p>
+    }
+
+    <div class="flex gap-3 mt-6">
+      <button type="button" (click)="cancelled.emit()" class="flex-1 px-4 py-2.5 bg-gray-200 dark:bg-[#333] text-gray-700 dark:text-gray-300 rounded-full hover:bg-gray-300 dark:hover:bg-[#444] transition">Cancel</button>
+      <button type="submit" [disabled]="saving()" class="flex-1 px-4 py-2.5 bg-orange-500 text-white rounded-full hover:bg-orange-600 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+        @if (saving()) { <span class="animate-spin rounded-full h-4 w-4 border-b-2 border-white" aria-hidden="true"></span> }
+        {{ saving() ? 'Saving...' : 'Save Profile' }}
+      </button>
+    </div>
+  </form>
+}

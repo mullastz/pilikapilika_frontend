@@ -11,6 +11,8 @@ const appRoutes: Routes = [
   { path: 'staff/search', loadComponent: () => import('./feature/staff-workspace/staff-workspace').then(m => m.StaffWorkspace), data: { searchMode: true }, canActivate: [staffGuard] },
   { path: 'staff/scan-qr', loadComponent: () => import('./feature/scan-qr/scan-qr').then(m => m.ScanQr), canActivate: [staffGuard] },
   { path: 'staff/invitation/:id', loadComponent: () => import('./feature/staff-invitation/staff-invitation').then(m => m.StaffInvitation) },
+  // Opened from the link an agent sends to a customer they generated a QR code for (token in the link).
+  { path: 'invite/:id', loadComponent: () => import('./feature/customer-invite/customer-invite').then(m => m.CustomerInvite) },
   // Opened from the agency owner's "confirm staff removal" email (token in the link).
   { path: 'agency/staff-removal/:id', loadComponent: () => import('./feature/staff-removal/staff-removal').then(m => m.StaffRemoval) },
   { path: 'account/team',loadComponent: () => import('./feature/agency-team/agency-team').then(m => m.AgencyTeam), canActivate: [AgentGuard] },
@@ -60,17 +62,12 @@ const appRoutes: Routes = [
       { path: 'shipments', loadComponent: () => import('./feature/admin/shipments/shipments').then(m => m.AdminShipments) },
       { path: 'containers', loadComponent: () => import('./feature/admin/containers/containers').then(m => m.AdminContainers) },
       { path: 'packages', loadComponent: () => import('./feature/admin/packages/packages').then(m => m.AdminPackages) },
-      { path: 'addresses', loadComponent: () => import('./feature/admin/addresses/addresses').then(m => m.AdminAddresses) },
       { path: 'qr-codes', loadComponent: () => import('./feature/admin/qr-codes/qr-codes').then(m => m.AdminQrCodes) },
       { path: 'reviews', loadComponent: () => import('./feature/admin/reviews/reviews').then(m => m.AdminReviews) },
       { path: 'payments', loadComponent: () => import('./feature/admin/payments/payments').then(m => m.AdminPayments) },
-      { path: 'verifications', loadComponent: () => import('./feature/admin/verifications/verifications').then(m => m.AdminVerifications) },
-      { path: 'reset-tokens', loadComponent: () => import('./feature/admin/reset-tokens/reset-tokens').then(m => m.AdminResetTokens) },
-      { path: 'user-keys', loadComponent: () => import('./feature/admin/user-keys/user-keys').then(m => m.AdminUserKeys) },
       { path: 'regions', loadComponent: () => import('./feature/admin/regions/regions').then(m => m.AdminRegions) },
       { path: 'settings', loadComponent: () => import('./feature/admin/settings/settings').then(m => m.AdminSettings) },
       { path: 'account', loadComponent: () => import('./feature/admin/account/account').then(m => m.AdminAccount) },
-      { path: 'messages', loadComponent: () => import('./feature/admin/messages/messages').then(m => m.AdminMessages) },
       { path: 'logs', loadComponent: () => import('./feature/admin/logs/logs').then(m => m.AdminLogs) },
     ]
   },

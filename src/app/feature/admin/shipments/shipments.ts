@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { TableColumn } from '../../../shared/data-table/data-table';
 import { AdminService } from '../../../core/services/admin.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { TRANSPORT_FILTER_OPTIONS, TransportMethod, clientName, transportBadge } from '../shared/admin-transport';
 
 type ModalMode = 'none' | 'view' | 'edit' | 'status' | 'bulkStatus';
 
@@ -23,6 +24,8 @@ export class AdminShipments implements OnInit {
   searchQuery = signal('');
   statusFilter = signal('');
   agentFilter = signal('');
+  transportFilter = signal<'' | TransportMethod>('');
+  transportOptions = TRANSPORT_FILTER_OPTIONS;
   modalMode = signal<ModalMode>('none');
   selectedShipment = signal<any | null>(null);
   selectedStatus = signal('');
@@ -54,8 +57,8 @@ export class AdminShipments implements OnInit {
     },
     {
       key: 'user',
-      label: 'Buyer',
-      format: (v, row) => `${row.user?.firstname || ''} ${row.user?.lastname || ''}`.trim() || row.user?.email || '-'
+      label: 'Client',
+      format: (v, row) => clientName(row)
     },
     {
       key: 'agent',
@@ -68,9 +71,9 @@ export class AdminShipments implements OnInit {
       badge: (v) => ({ text: this.formatStatus(v), class: this.statusBadgeClass(v) })
     },
     {
-      key: 'actual_price',
-      label: 'Price',
-      format: (v, row) => v ? `$${Number(v).toFixed(2)}` : (row.estimated_price ? `$${Number(row.estimated_price).toFixed(2)}` : '-')
+      key: 'transport_method',
+      label: 'Transport',
+      badge: (v) => transportBadge(v)
     },
     {
       key: 'created_at',
@@ -104,6 +107,7 @@ export class AdminShipments implements OnInit {
     if (this.searchQuery()) params.search = this.searchQuery();
     if (this.statusFilter()) params.status = this.statusFilter();
     if (this.agentFilter()) params.agent_id = this.agentFilter();
+    if (this.transportFilter()) params.transport_method = this.transportFilter();
 
     this.adminService.getShipments(params).subscribe({
       next: (res: any) => {
@@ -263,6 +267,10 @@ export class AdminShipments implements OnInit {
       this.currentPage.update(p => p + 1);
       this.loadShipments();
     }
+  }
+
+  clientName(shipment: any): string {
+    return clientName(shipment);
   }
 
   formatStatus(status: string): string {

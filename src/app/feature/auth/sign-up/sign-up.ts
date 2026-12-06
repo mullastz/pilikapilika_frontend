@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { CustomerInviteService } from '../../../core/services/customer-invite.service';
 import { SignupRequest } from '../../../core/interfaces/auth.interface';
 import { GoogleSignInButton } from '../../../shared/components/google-sign-in-button/google-sign-in-button';
 
@@ -25,6 +26,7 @@ export class SignUp {
   private location = inject(Location);
   private authService = inject(AuthService);
   private toastService = inject(ToastService);
+  private customerInvites = inject(CustomerInviteService);
 
   signupForm: FormGroup;
   isLoading = signal(false);
@@ -66,6 +68,12 @@ export class SignUp {
       password_confirmation: formValue.confirmPassword,
       role: formValue.userType === 'agent' ? 'Seller' : 'Buyer'
     };
+    // Came from an agent's customer invite: the parcel joins the new customer account.
+    const invite = this.customerInvites.pending();
+    if (invite && signupData.role === 'Buyer') {
+      signupData.customer_invitation_id = invite.id;
+      signupData.invitation_token = invite.token;
+    }
 
     this.authService.signup(signupData).subscribe({
       next: (response) => {

@@ -4,6 +4,9 @@ export interface SignupRequest {
   password: string;
   password_confirmation: string;
   role: 'Buyer' | 'Seller';
+  /** Signing up from an agent's customer invite link adds the agent's parcel to the new account. */
+  customer_invitation_id?: string;
+  invitation_token?: string;
   // Optional fields that can be filled later (free text)
   firstname?: string;
   lastname?: string;
@@ -132,6 +135,10 @@ export interface AgentProfile {
   rating: number;
   total_reviews: number;
   success_rate: number;
+  contact_phone?: string | null;
+  whatsapp?: string | null;
+  instagram?: string | null;
+  facebook?: string | null;
   created_at?: string;
   updated_at?: string;
 }

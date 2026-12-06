@@ -2,14 +2,19 @@ import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DataTable, TableColumn } from '../../../shared/data-table/data-table';
-import { AdminService, PaginatedResponse } from '../../../core/services/admin.service';
+import { AdminService } from '../../../core/services/admin.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { User } from '../../../core/interfaces/auth.interface';
+import { AdminAccountForm, ROLE_OPTIONS } from '../shared/account-form/account-form';
+
+function roleLabel(role: string | null | undefined): string {
+  return ROLE_OPTIONS.find(option => option.value === role)?.label || role || '-';
+}
 
 @Component({
   selector: 'app-admin-users',
   standalone: true,
-  imports: [CommonModule, FormsModule, DataTable],
+  imports: [CommonModule, FormsModule, DataTable, AdminAccountForm],
   templateUrl: './users.html',
   styleUrl: './users.css'
 })
@@ -36,7 +41,7 @@ export class AdminUsers implements OnInit {
         Buyer: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
         Owner: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
       };
-      return { text: v, class: classes[v] || 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300' };
+      return { text: roleLabel(v), class: classes[v] || 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300' };
     }},
     { key: 'is_email_verified', label: 'Status', badge: (v) => v
       ? { text: 'Verified', class: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' }
@@ -115,26 +120,13 @@ export class AdminUsers implements OnInit {
     this.selectedUser.set(null);
   }
 
-  saveUserEdit(): void {
-    const user = this.selectedUser();
-    if (!user) return;
-    const payload = {
-      firstname: user.firstname,
-      lastname: user.lastname,
-      email: user.email,
-      phone: user.phone,
-      role: user.role,
-      region: user.region,
-      district: user.district,
-    };
-    this.adminService.updateUser(user.id, payload).subscribe({
-      next: () => {
-        this.toastService.success('User updated');
-        this.closeModal();
-        this.loadUsers();
-      },
-      error: () => this.toastService.error('Failed to update user')
-    });
+  onSaved(): void {
+    this.closeModal();
+    this.loadUsers();
+  }
+
+  roleLabel(role: string | null | undefined): string {
+    return roleLabel(role);
   }
 
   onDelete(user: User): void {

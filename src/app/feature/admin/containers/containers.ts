@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../../core/services/admin.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { TRANSPORT_FILTER_OPTIONS, TransportMethod, transportBadge } from '../shared/admin-transport';
 
 interface ContainerAgent {
   id?: number;
@@ -15,6 +16,7 @@ interface ContainerAgent {
 interface ContainerItem {
   id: string;
   reference_number: string;
+  transport_method?: string | null;
   status: string;
   created_at: string;
   agent?: ContainerAgent;
@@ -49,6 +51,9 @@ export class AdminContainers implements OnInit {
   searchQuery = signal('');
   statusFilter = signal('');
   agentFilter = signal('');
+  transportFilter = signal<'' | TransportMethod>('');
+  readonly transportOptions = TRANSPORT_FILTER_OPTIONS;
+  readonly transportBadge = transportBadge;
 
   modalMode = signal<'none' | 'view' | 'status' | 'addShipment' | 'bulkStatus'>('none');
   selectedContainer = signal<ContainerItem | null>(null);
@@ -89,6 +94,7 @@ export class AdminContainers implements OnInit {
       search: this.searchQuery() || undefined,
       status: this.statusFilter() || undefined,
       agent_id: this.agentFilter() || undefined,
+      transport_method: this.transportFilter() || undefined,
     }).subscribe({
       next: (res: any) => {
         this.containers.set(res.data || []);
@@ -98,7 +104,7 @@ export class AdminContainers implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.toastService.error('Failed to load containers');
+        this.toastService.error('Failed to load containers and batches');
         this.loading.set(false);
       }
     });
@@ -112,6 +118,22 @@ export class AdminContainers implements OnInit {
   onStatusChange(): void {
     this.currentPage.set(1);
     this.loadContainers();
+  }
+
+  onTransportChange(): void {
+    this.currentPage.set(1);
+    this.loadContainers();
+  }
+
+  /** Air freight is grouped in batches, sea freight in containers. */
+  kindLabel(container: ContainerItem): string {
+    return container.transport_method === 'air' ? 'Batch' : 'Container';
+  }
+
+  transportName(method: string | null | undefined): string {
+    if (method === 'air') return 'Air freight';
+    if (method === 'sea') return 'Sea freight';
+    return '-';
   }
 
   onAgentFilterChange(): void {

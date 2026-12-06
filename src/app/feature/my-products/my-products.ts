@@ -31,6 +31,12 @@ interface QrCodeItem {
   photos: string[] | null;
   created_at: string;
   updated_at: string;
+  /** Agent who generated the code for a customer; null when the customer made it. */
+  created_by?: string | null;
+  can_edit?: boolean;
+  can_delete?: boolean;
+  /** For codes an agent generated: the customer, linked or invited. */
+  customer?: { firstname: string | null; lastname: string | null; phone: string | null; linked: boolean } | null;
 }
 
 @Component({

@@ -1,5 +1,6 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AgentFollowService } from '../../core/services/agent-follow.service';
+import { CustomerInviteService } from '../../core/services/customer-invite.service';
 import { AddressService, abroadAddressesMissingCountry } from '../../core/services/address.service';
 import { Component, OnInit, ChangeDetectorRef, DestroyRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -55,6 +56,7 @@ export class Home implements OnInit {
   protected toastService: ToastService;
 
   private readonly followService = inject(AgentFollowService);
+  private readonly customerInvites = inject(CustomerInviteService);
   private readonly addressService = inject(AddressService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -75,8 +77,26 @@ export class Home implements OnInit {
   followedError = '';
   private followedPage = 1;
 
-  /** Completes a follow from an agent invite link opened before sign-in, then loads the followed list. */
+  /**
+   * Finishes invites opened before sign-in: a parcel an agent registered for this customer
+   * (accepting it also follows the agent), then an agent profile invite, then loads the followed list.
+   */
   private followPendingInviteThenLoad(): void {
+    const parcelInvite = this.customerInvites.pending();
+    if (!parcelInvite) { this.followPendingAgentThenLoad(); return; }
+    this.customerInvites.clearPending();
+    this.followedLoading = true;
+    this.customerInvites.accept(parcelInvite.id, parcelInvite.token).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.toastService.success('The parcel your agent registered has been added to your account.');
+        this.followPendingAgentThenLoad();
+      },
+      // Already added at sign-up, or the link was for another account: nothing more to do.
+      error: () => this.followPendingAgentThenLoad(),
+    });
+  }
+
+  private followPendingAgentThenLoad(): void {
     const invitedAgent = this.followService.takePendingInvite();
     if (!invitedAgent) { this.loadFollowedAgents(); return; }
     this.followedLoading = true;
@@ -394,7 +414,8 @@ export class Home implements OnInit {
   get activities(): { icon: string; label: string; route: string }[] {
     // No "Search Agent" shortcut: signed-in users only see the agents they follow.
     const base = [
-      { icon: 'fa-solid fa-qrcode', label: 'Generate QRcode', route: '/qr-generator' },
+      // Agents generate codes for their customers rather than booking with an agent themselves.
+      { icon: 'fa-solid fa-qrcode', label: this.isAgent ? 'Generate QR for Customer' : 'Generate QRcode', route: '/qr-generator' },
       { icon: 'fa-solid fa-location-crosshairs', label: 'Track Shipping', route: '/account/shipping' }
     ];
     if (this.isAgent) {

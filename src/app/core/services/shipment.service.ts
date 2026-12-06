@@ -44,6 +44,9 @@ export interface Shipment {
     phone?: string;
     country?: string;
   };
+  /** Set when an agent registered the parcel for a customer without a linked account (user is then empty). */
+  customer_invitation_id?: string | null;
+  customer_invitation?: { id: string; name: string; phone: string; accepted_at: string | null } | null;
   agent?: {
     uuid: string;
     firstname: string;

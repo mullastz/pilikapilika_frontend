@@ -17,23 +17,38 @@
     </div>
 
     <!-- Nav -->
-    <nav class="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
-      <a
-        *ngFor="let item of navItems"
-        [routerLink]="item.route"
-        [class.bg-orange-50]="isActive(item.route)"
-        [class.dark:bg-orange-900/20]="isActive(item.route)"
-        [class.text-[#FF7800]]="isActive(item.route)"
-        [class.text-gray-600]="!isActive(item.route)"
-        [class.dark:text-gray-400]="!isActive(item.route)"
-        class="flex items-center px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-gray-50 dark:hover:bg-[#222] transition-colors"
-        [title]="!sidebarOpen() ? item.label : ''"
-      >
-        <i [class]="item.icon + ' w-5 text-center'" [class.text-[#FF7800]]="isActive(item.route)"></i>
-        @if (sidebarOpen()) {
-          <span class="ml-3 whitespace-nowrap overflow-hidden">{{ item.label }}</span>
-        }
-      </a>
+    <nav class="flex-1 py-4 px-2 overflow-y-auto" aria-label="Admin sections">
+      @for (group of navGroups; track group.label; let first = $first) {
+        <div [class.mt-4]="!first" role="group" [attr.aria-label]="group.label">
+          @if (sidebarOpen()) {
+            <p class="px-3 mb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 whitespace-nowrap">{{ group.label }}</p>
+          } @else if (!first) {
+            <div class="mx-3 mb-2 border-t border-gray-200 dark:border-gray-800" aria-hidden="true"></div>
+          }
+          <div class="space-y-1">
+            @for (item of group.items; track item.route) {
+              <a
+                [routerLink]="item.route"
+                [class.bg-orange-50]="isActive(item.route)"
+                [class.dark:bg-orange-900/20]="isActive(item.route)"
+                [class.text-[#FF7800]]="isActive(item.route)"
+                [class.text-gray-600]="!isActive(item.route)"
+                [class.dark:text-gray-400]="!isActive(item.route)"
+                [attr.aria-current]="isActive(item.route) ? 'page' : null"
+                class="flex items-center px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-gray-50 dark:hover:bg-[#222] transition-colors"
+                [title]="!sidebarOpen() ? item.label : ''"
+              >
+                <i [class]="item.icon + ' w-5 text-center'" [class.text-[#FF7800]]="isActive(item.route)" aria-hidden="true"></i>
+                @if (sidebarOpen()) {
+                  <span class="ml-3 whitespace-nowrap overflow-hidden">{{ item.label }}</span>
+                } @else {
+                  <span class="sr-only">{{ item.label }}</span>
+                }
+              </a>
+            }
+          </div>
+        </div>
+      }
     </nav>
 
     <!-- Toggle & Logout -->
@@ -71,21 +86,30 @@
             <i class="fa-solid fa-xmark text-xl"></i>
           </button>
         </div>
-        <nav class="flex-1 py-4 px-2 space-y-1">
-          <a
-            *ngFor="let item of navItems"
-            [routerLink]="item.route"
-            (click)="closeMobileMenu()"
-            [class.bg-orange-50]="isActive(item.route)"
-            [class.dark:bg-orange-900/20]="isActive(item.route)"
-            [class.text-[#FF7800]]="isActive(item.route)"
-            [class.text-gray-600]="!isActive(item.route)"
-            [class.dark:text-gray-400]="!isActive(item.route)"
-            class="flex items-center px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-gray-50 dark:hover:bg-[#222] transition-colors"
-          >
-            <i [class]="item.icon + ' w-5 text-center'"></i>
-            <span class="ml-3">{{ item.label }}</span>
-          </a>
+        <nav class="flex-1 py-4 px-2 overflow-y-auto" aria-label="Admin sections" (click)="$event.stopPropagation()">
+          @for (group of navGroups; track group.label; let first = $first) {
+            <div [class.mt-4]="!first" role="group" [attr.aria-label]="group.label">
+              <p class="px-3 mb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">{{ group.label }}</p>
+              <div class="space-y-1">
+                @for (item of group.items; track item.route) {
+                  <a
+                    [routerLink]="item.route"
+                    (click)="closeMobileMenu()"
+                    [class.bg-orange-50]="isActive(item.route)"
+                    [class.dark:bg-orange-900/20]="isActive(item.route)"
+                    [class.text-[#FF7800]]="isActive(item.route)"
+                    [class.text-gray-600]="!isActive(item.route)"
+                    [class.dark:text-gray-400]="!isActive(item.route)"
+                    [attr.aria-current]="isActive(item.route) ? 'page' : null"
+                    class="flex items-center px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-gray-50 dark:hover:bg-[#222] transition-colors"
+                  >
+                    <i [class]="item.icon + ' w-5 text-center'" aria-hidden="true"></i>
+                    <span class="ml-3">{{ item.label }}</span>
+                  </a>
+                }
+              </div>
+            </div>
+          }
         </nav>
         <div class="p-2 border-t border-gray-200 dark:border-gray-800">
           <button (click)="logout(); closeMobileMenu()" class="w-full flex items-center px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">

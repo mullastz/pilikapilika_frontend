@@ -6,6 +6,7 @@ export interface AgencyFollower {
   uuid: string;
   firstname: string | null;
   lastname: string | null;
+  phone: string | null;
   profile_photo: string | null;
   region: string | null;
   district: string | null;
@@ -34,8 +35,8 @@ export class AgentFollowService {
       return uuid;
     } catch { return null; }
   }
-  followers(page = 1, query = '') {
-    return this.api.get<{ data: AgencyFollowersData }>('agency/followers', { page: String(page), per_page: '20', q: query });
+  followers(page = 1, query = '', perPage = 20) {
+    return this.api.get<{ data: AgencyFollowersData }>('agency/followers', { page: String(page), per_page: String(perPage), q: query });
   }
   list(page = 1, perPage = 20) {
     return this.api.get<{ data: { agents: Agent[]; pagination: { current_page: number; has_more: boolean; total: number } } }>(`following-agents?page=${page}&per_page=${perPage}`);

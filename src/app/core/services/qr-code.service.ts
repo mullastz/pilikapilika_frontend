@@ -47,6 +47,10 @@ export interface QrCodeResponse {
       updated_at: string;
     };
     qr_data: string;
+    /** Set when an agent generated the code for a customer. */
+    shipment?: { id: string; tracking_number: string; status: string; transport_method: string | null };
+    customer?: { uuid: string | null; name: string; phone: string; linked: boolean };
+    invitation?: { id: string; token: string; link: string } | null;
   };
 }
 

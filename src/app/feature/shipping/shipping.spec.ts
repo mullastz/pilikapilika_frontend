@@ -7,6 +7,7 @@ import { ContainerService } from '../../core/services/container.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AgentService } from '../../core/services/agent.service';
 import { QrCodeService } from '../../core/services/qr-code.service';
+import { CustomerInviteService } from '../../core/services/customer-invite.service';
 import { environment } from '../../../environments/environment';
 
 describe('Shipping', () => {
@@ -39,6 +40,7 @@ describe('Shipping', () => {
         { provide: ContainerService, useValue: {} },
         { provide: AgentService, useValue: {} },
         { provide: QrCodeService, useValue: { getByUuid: getProduct } },
+        { provide: CustomerInviteService, useValue: { agentInvite: vi.fn(), link: (id: string, token: string) => `http://localhost/invite/${id}?token=${token}` } },
         {
           provide: ActivatedRoute,
           useValue: {

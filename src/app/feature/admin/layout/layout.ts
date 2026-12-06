@@ -3,31 +3,62 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 
-interface NavItem {
+export interface NavItem {
   label: string;
   route: string;
   icon: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', route: '/admin/dashboard', icon: 'fa-solid fa-chart-pie' },
-  { label: 'Users', route: '/admin/users', icon: 'fa-solid fa-users' },
-  { label: 'Agents', route: '/admin/agents', icon: 'fa-solid fa-truck-fast' },
-  { label: 'Shipments', route: '/admin/shipments', icon: 'fa-solid fa-box' },
-  { label: 'Containers', route: '/admin/containers', icon: 'fa-solid fa-container-storage' },
-  { label: 'Packages', route: '/admin/packages', icon: 'fa-solid fa-cubes' },
-  { label: 'Addresses', route: '/admin/addresses', icon: 'fa-solid fa-location-dot' },
-  { label: 'QR Codes', route: '/admin/qr-codes', icon: 'fa-solid fa-qrcode' },
-  { label: 'Reviews', route: '/admin/reviews', icon: 'fa-solid fa-star' },
-  { label: 'Payments', route: '/admin/payments', icon: 'fa-solid fa-credit-card' },
-  { label: 'Verifications', route: '/admin/verifications', icon: 'fa-solid fa-envelope-circle-check' },
-  { label: 'Reset Tokens', route: '/admin/reset-tokens', icon: 'fa-solid fa-key' },
-  { label: 'User Keys', route: '/admin/user-keys', icon: 'fa-solid fa-lock' },
-  { label: 'Regions', route: '/admin/regions', icon: 'fa-solid fa-map-location-dot' },
-  { label: 'Messages', route: '/admin/messages', icon: 'fa-solid fa-comments' },
-  { label: 'Logs', route: '/admin/logs', icon: 'fa-solid fa-clock-rotate-left' },
-  { label: 'Settings', route: '/admin/settings', icon: 'fa-solid fa-gear' },
-  { label: 'My Account', route: '/admin/account', icon: 'fa-solid fa-user-shield' },
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/** Sidebar sections, grouped by what the admin is working on. */
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Overview',
+    items: [
+      { label: 'Dashboard', route: '/admin/dashboard', icon: 'fa-solid fa-chart-pie' },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { label: 'Users', route: '/admin/users', icon: 'fa-solid fa-users' },
+      { label: 'Agents', route: '/admin/agents', icon: 'fa-solid fa-truck-fast' },
+    ],
+  },
+  {
+    label: 'Logistics',
+    items: [
+      { label: 'Shipments', route: '/admin/shipments', icon: 'fa-solid fa-box' },
+      { label: 'Containers & Batches', route: '/admin/containers', icon: 'fa-solid fa-boxes-stacked' },
+      { label: 'Packages', route: '/admin/packages', icon: 'fa-solid fa-cubes' },
+      { label: 'QR Codes', route: '/admin/qr-codes', icon: 'fa-solid fa-qrcode' },
+    ],
+  },
+  {
+    label: 'Finance & Feedback',
+    items: [
+      { label: 'Payments', route: '/admin/payments', icon: 'fa-solid fa-credit-card' },
+      { label: 'Reviews', route: '/admin/reviews', icon: 'fa-solid fa-star' },
+    ],
+  },
+  {
+    label: 'Platform',
+    items: [
+      { label: 'Regions', route: '/admin/regions', icon: 'fa-solid fa-map-location-dot' },
+      { label: 'Settings', route: '/admin/settings', icon: 'fa-solid fa-gear' },
+      { label: 'Activity Logs', route: '/admin/logs', icon: 'fa-solid fa-clock-rotate-left' },
+    ],
+  },
+  {
+    label: 'Account',
+    items: [
+      { label: 'My Account', route: '/admin/account', icon: 'fa-solid fa-user-shield' },
+    ],
+  },
 ];
 
 @Component({
@@ -38,7 +69,7 @@ const NAV_ITEMS: NavItem[] = [
   styleUrl: './layout.css'
 })
 export class AdminLayout implements OnInit {
-  navItems = NAV_ITEMS;
+  navGroups = NAV_GROUPS;
   sidebarOpen = signal(false);
   mobileMenuOpen = signal(false);
   currentUser: ReturnType<AuthService['getUser']> | null = null;

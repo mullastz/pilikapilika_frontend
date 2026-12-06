@@ -45,9 +45,10 @@ describe('QrGenerator agent booked from a profile', () => {
       getAddressesByUserUuid: vi.fn((uuid: string) => (agentAddresses[uuid] ??= new Subject())),
     };
     const route = { snapshot: { queryParamMap: convertToParamMap(queryParams) } };
+    const authService = { getUser: vi.fn(() => ({ uuid: 'customer-1', role: 'Buyer' })), isAuthenticated: vi.fn(() => true) };
     const component = new QrGenerator(
       null as unknown as Location, null as unknown as Router, null as unknown as QrCodeService,
-      agentService as unknown as AgentService, null as unknown as AuthService, null as unknown as UserService,
+      agentService as unknown as AgentService, authService as unknown as AuthService, null as unknown as UserService,
       addressService as unknown as AddressService, { detectChanges: vi.fn() } as unknown as ChangeDetectorRef,
       route as unknown as ActivatedRoute, followService as unknown as AgentFollowService,
     );
@@ -131,5 +132,117 @@ describe('QrGenerator photo removal', () => {
 
     expect(component.productPhotos).toEqual([]);
     expect(component.removedExistingPhotos).toEqual([existingUrl]);
+  });
+});
+
+describe('QrGenerator for signed-out visitors', () => {
+  it('explains that QR codes need an account instead of loading anything', () => {
+    const followService = { list: vi.fn() };
+    const authService = { getUser: vi.fn(() => null), isAuthenticated: vi.fn(() => false), rememberReturnUrl: vi.fn() };
+    const router = { url: '/qr-generator', navigate: vi.fn() };
+    const component = new QrGenerator(
+      null as unknown as Location, router as unknown as Router, null as unknown as QrCodeService,
+      null as unknown as AgentService, authService as unknown as AuthService, null as unknown as UserService,
+      null as unknown as AddressService, { detectChanges: vi.fn() } as unknown as ChangeDetectorRef,
+      { snapshot: { queryParamMap: convertToParamMap({}) } } as unknown as ActivatedRoute,
+      followService as unknown as AgentFollowService,
+    );
+    component.ngOnInit();
+    expect(component.showLoginPrompt).toBe(true);
+    expect(followService.list).not.toHaveBeenCalled();
+
+    component.signInFromPrompt();
+    expect(router.navigate).toHaveBeenCalledWith(['/sign-in'], { queryParams: { returnUrl: '/qr-generator' } });
+    component.signUpFromPrompt();
+    expect(authService.rememberReturnUrl).toHaveBeenCalledWith('/qr-generator');
+    expect(router.navigate).toHaveBeenCalledWith(['/sign-up']);
+  });
+});
+
+describe('QrGenerator for agents generating for a customer', () => {
+  function setup() {
+    const ownAddresses = new Subject<{ data: unknown[] }>();
+    const followService = { list: vi.fn(), followers: vi.fn() };
+    const addressService = { getAddressesByUserUuid: vi.fn(() => ownAddresses) };
+    const qrCodeService = { store: vi.fn() };
+    const authService = { getUser: vi.fn(() => ({ uuid: 'agent-me', role: 'Seller' })), isAuthenticated: vi.fn(() => true) };
+    const component = new QrGenerator(
+      null as unknown as Location, null as unknown as Router, qrCodeService as unknown as QrCodeService,
+      null as unknown as AgentService, authService as unknown as AuthService, null as unknown as UserService,
+      addressService as unknown as AddressService, { detectChanges: vi.fn() } as unknown as ChangeDetectorRef,
+      { snapshot: { queryParamMap: convertToParamMap({}) } } as unknown as ActivatedRoute,
+      followService as unknown as AgentFollowService,
+    );
+    component.ngOnInit();
+    return { component, followService, addressService, qrCodeService, ownAddresses };
+  }
+
+  it('uses the agent\'s own abroad addresses and never offers other agents', () => {
+    const { component, followService, addressService, ownAddresses } = setup();
+    expect(component.isAgentMode).toBe(true);
+    expect(followService.list).not.toHaveBeenCalled();
+    expect(addressService.getAddressesByUserUuid).toHaveBeenCalledWith('agent-me', 'abroad');
+    ownAddresses.next({ data: [{ id: 5, address_line: 'Guangzhou', address_type: 'abroad', transport_method: 'air' }] });
+    expect(component.availableTransportOptions.map(option => option.value)).toEqual(['air']);
+    expect(component.selectedTransportMethod).toBe('air');
+    expect(component.selectedAddress?.id).toBe(5);
+  });
+
+  it('names every required field that is still empty, including quantity and the customer details', () => {
+    const { component, ownAddresses } = setup();
+    ownAddresses.next({ data: [{ id: 5, address_line: 'Guangzhou', address_type: 'abroad', transport_method: 'air' }] });
+    expect(component.missingFields().map(field => field.key)).toEqual(['productName', 'quantity', 'customerName', 'customerPhone']);
+
+    component.generateQR();
+    expect(component.submitAttempted).toBe(true);
+    expect(component.isMissing('quantity')).toBe(true);
+
+    component.product.name = 'Phone cases';
+    component.product.quantity = 0;
+    component.customer = { name: 'Asha Mussa', phone: '12' };
+    expect(component.missingFields().map(field => field.label)).toEqual(['Quantity (1 or more)', 'A valid customer phone number']);
+
+    component.product.quantity = 12;
+    component.customer.phone = '0712 345 678';
+    expect(component.missingFields()).toEqual([]);
+    expect(component.isFormValid()).toBe(true);
+  });
+
+  it('sends the customer details and offers the invite link when the customer has no account', () => {
+    const { component, qrCodeService, ownAddresses } = setup();
+    ownAddresses.next({ data: [{ id: 5, address_line: 'Guangzhou', address_type: 'abroad', transport_method: 'air' }] });
+    component.product.name = 'Phone cases';
+    component.product.quantity = 12;
+    component.customer = { name: 'Juma Ali', phone: '+255 755 111 222' };
+    qrCodeService.store.mockReturnValue(of({ message: 'ok', data: {
+      qr_code: { uuid: 'qr-1' }, qr_data: 'x',
+      shipment: { id: 's-1', tracking_number: 'PKGA-1', status: 'at_warehouse', transport_method: 'air' },
+      customer: { uuid: null, name: 'Juma Ali', phone: '+255 755 111 222', linked: false },
+      invitation: { id: 'inv-1', token: 't'.repeat(64), link: 'https://example.test/invite/inv-1' },
+    } }));
+
+    component.generateQR();
+
+    const sent = qrCodeService.store.mock.calls[0][0] as FormData;
+    expect(sent.get('customer_name')).toBe('Juma Ali');
+    expect(sent.get('customer_phone')).toBe('+255 755 111 222');
+    expect(sent.get('customer_uuid')).toBeNull();
+    expect(sent.get('assigned_agent_uuid')).toBeNull();
+    expect(sent.get('quantity')).toBe('12');
+    expect(component.generatedForCustomer?.linked).toBe(false);
+    expect(component.generatedShipmentStatus).toBe('at_warehouse');
+    expect(component.inviteLink).toContain('/invite/inv-1?token=' + 't'.repeat(64));
+  });
+
+  it('links a picked follower and forgets the pick when the agent types another name', () => {
+    const { component } = setup();
+    const follower = { uuid: 'cust-1', firstname: 'Asha', lastname: 'Mussa', phone: '+255712345678', profile_photo: null, region: null, district: null, followed_at: '' };
+    component.selectCustomer(follower);
+    expect(component.customer).toEqual({ name: 'Asha Mussa', phone: '+255712345678' });
+    expect(component.selectedCustomer?.uuid).toBe('cust-1');
+
+    component.customer.name = 'Someone Else';
+    component.onCustomerInput('name');
+    expect(component.selectedCustomer).toBeNull();
   });
 });

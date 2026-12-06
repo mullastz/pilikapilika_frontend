@@ -69,6 +69,7 @@ export class MenuBar implements OnInit, OnDestroy {
     '/search',
     '/agent/',
     '/qr-generator',
+    '/invite/',
     '/sign-in',
     '/sign-up',
     '/account/details',

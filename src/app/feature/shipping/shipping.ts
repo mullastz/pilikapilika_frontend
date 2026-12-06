@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, Input, signal, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, Input, signal, computed, inject } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -26,12 +26,14 @@ import { QRCodeComponent } from 'angularx-qrcode';
 import { finalize, Subscription } from 'rxjs';
 import { resolveImageUrl } from '../../core/utils/image-url.util';
 import { ShipmentStatusTabs, ShipmentStatusTab } from '../../shared/components/shipment-status-tabs/shipment-status-tabs';
+import { CustomerInviteService } from '../../core/services/customer-invite.service';
+import { LinkShare } from '../../shared/components/link-share/link-share';
 
 type QrScanPurpose = 'agent_load_container' | 'user_confirm_delivery';
 
 @Component({
   selector: 'app-shipping',
-  imports: [ CommonModule, FormsModule, QRCodeComponent, ShipmentStatusTabs ],
+  imports: [ CommonModule, FormsModule, QRCodeComponent, ShipmentStatusTabs, LinkShare ],
   templateUrl: './shipping.html',
   styleUrl: './shipping.css',
 })
@@ -685,7 +687,22 @@ export class Shipping implements OnInit, OnDestroy {
   }
 
   // View details modal methods
+  /** Invite link of the parcel open in the details modal, fetched when the agent asks for it. */
+  readonly inviteLink = signal<string | null>(null);
+  readonly inviteLinkLoading = signal(false);
+  private readonly customerInvites = inject(CustomerInviteService);
+
+  loadInviteLink(invitationId: string): void {
+    if (this.inviteLinkLoading()) return;
+    this.inviteLinkLoading.set(true);
+    this.customerInvites.agentInvite(invitationId).pipe(finalize(() => this.inviteLinkLoading.set(false))).subscribe({
+      next: response => this.inviteLink.set(this.customerInvites.link(response.data.id, response.data.token)),
+      error: () => this.toastService.error("Couldn't load the invite link. Please try again."),
+    });
+  }
+
   openViewModal(shipment: Shipment): void {
+    this.inviteLink.set(null);
     this.menuBarService.hide();
     this.viewModalOpen.set(true);
     this.viewModalLoading.set(true);

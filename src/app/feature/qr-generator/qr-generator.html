@@ -1,4 +1,23 @@
 <div class="bg-[#f5f5f5] dark:bg-[#0a0a0a] min-h-screen transition-colors duration-300">
+  @if (showLoginPrompt) {
+    <!-- Signed-out visitors: explain why instead of redirecting without a word -->
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="dialog" aria-modal="true" aria-labelledby="qr-login-title">
+      <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#1a1a1a] p-6 shadow-xl text-center">
+        <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30">
+          <i class="fa-solid fa-lock text-xl text-orange-500" aria-hidden="true"></i>
+        </div>
+        <h2 id="qr-login-title" class="text-lg font-bold dark:text-white">Sign in to generate QR codes</h2>
+        <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
+          Generating QR codes is available for logged-in users only, so your parcels are saved to your account and you can track them.
+        </p>
+        <div class="mt-6 space-y-2">
+          <button type="button" (click)="signInFromPrompt()" class="w-full rounded-xl bg-orange-500 py-3 font-semibold text-white hover:bg-orange-600 transition">Sign in</button>
+          <button type="button" (click)="signUpFromPrompt()" class="w-full rounded-xl border border-orange-500 py-3 font-semibold text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition">Create an account</button>
+          <button type="button" (click)="leaveLoginPrompt()" class="w-full py-2 text-sm text-gray-500 dark:text-gray-400 hover:underline">Go back</button>
+        </div>
+      </div>
+    </div>
+  }
   @if (preferredAgentError) {
     <p role="alert" class="max-w-5xl mx-auto px-4 py-4 text-red-600 dark:text-red-400">
       {{preferredAgentError}}
@@ -16,7 +35,7 @@
         <i class="fa-solid fa-arrow-left text-orange-500"></i>
       </button>
       <h1 class="text-lg sm:text-xl font-bold dark:text-white">
-        {{ isEditMode ? 'Edit Product QR Code' : 'Generate Product QR Code' }}
+        {{ isEditMode ? 'Edit Product QR Code' : (isAgentMode ? 'Generate QR Code for a Customer' : 'Generate Product QR Code') }}
       </h1>
     </div>
 
@@ -36,15 +55,21 @@
 
             <!-- Product Name -->
             <div class="sm:col-span-2">
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label for="qr-field-productName" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Product Name <span class="text-red-500">*</span>
               </label>
               <input
+                id="qr-field-productName"
                 type="text"
                 [(ngModel)]="product.name"
                 placeholder="Enter product name..."
+                required
+                [attr.aria-invalid]="isMissing('productName')"
                 class="w-full px-3 py-2 bg-gray-100 dark:bg-[#111] rounded-lg text-sm dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                [class.ring-2]="isMissing('productName')"
+                [class.ring-red-400]="isMissing('productName')"
               />
+              <p *ngIf="isMissing('productName')" class="mt-1 text-xs text-red-500">Product name is required.</p>
             </div>
 
             <!-- Description -->
@@ -152,16 +177,23 @@
 
             <!-- Quantity -->
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Quantity
+              <label for="qr-field-quantity" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Quantity <span class="text-red-500">*</span>
               </label>
               <input
+                id="qr-field-quantity"
                 type="number"
                 [(ngModel)]="product.quantity"
                 min="1"
+                step="1"
+                required
                 placeholder="Enter quantity"
+                [attr.aria-invalid]="isMissing('quantity')"
                 class="w-full px-3 py-2 bg-gray-100 dark:bg-[#111] rounded-lg text-sm dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                [class.ring-2]="isMissing('quantity')"
+                [class.ring-red-400]="isMissing('quantity')"
               />
+              <p *ngIf="isMissing('quantity')" class="mt-1 text-xs text-red-500">Enter how many units (1 or more).</p>
             </div>
 
             <!-- Total Weight -->
@@ -199,35 +231,165 @@
           </div>
         </div>
 
-        <!-- ASSIGN AGENT -->
+        <!-- ASSIGN AGENT (customers) / CUSTOMER & SHIPPING (agents) -->
         <div class="bg-white dark:bg-[#1a1a1a] rounded-2xl shadow p-6 sm:p-8"
-             [class.ring-2]="!selectedAgent && product.name.trim() !== ''"
-             [class.ring-red-400]="!selectedAgent && product.name.trim() !== ''"
+             [class.ring-2]="!isAgentMode && !selectedAgent && product.name.trim() !== ''"
+             [class.ring-red-400]="!isAgentMode && !selectedAgent && product.name.trim() !== ''"
         >
-          <h2 class="text-base font-semibold text-orange-500 mb-1 flex items-center gap-2">
-            <i class="fa-solid fa-user-tie"></i>
-            Assign Agent
-            <span class="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">Required</span>
-          </h2>
-          <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            A verified agent is required to handle this product's pickup and delivery.
-          </p>
-
-          <!-- Missing agent alert -->
-          <div *ngIf="!selectedAgent && product.name.trim() !== ''" class="mb-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3 flex items-start gap-2">
-            <i class="fa-solid fa-circle-exclamation text-red-500 mt-0.5 text-sm"></i>
-            <p class="text-sm text-red-700 dark:text-red-400">
-              Please select an agent below. The QR code scan will fail without an assigned agent.
+          @if (isAgentMode) {
+            <h2 class="text-base font-semibold text-orange-500 mb-1 flex items-center gap-2">
+              <i class="fa-solid fa-user-tag" aria-hidden="true"></i>
+              Customer &amp; Shipping
+              <span class="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">Required</span>
+            </h2>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
+              Who the goods belong to. Customers who follow you appear as you type their name or phone number.
             </p>
-          </div>
+
+            <!-- Starting status: the agent already holds the goods -->
+            <div class="mb-4 flex items-start gap-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 p-3">
+              <i class="fa-solid fa-warehouse text-indigo-500 mt-0.5 text-sm" aria-hidden="true"></i>
+              <p class="text-sm text-indigo-800 dark:text-indigo-300">
+                This parcel will start at <strong>{{ agentStartStatusLabel }}</strong>, because you already have the goods. Generate the code only after you have received them.
+              </p>
+            </div>
+
+            @if (editCustomer) {
+              <!-- Customer of an existing parcel: fixed -->
+              <div class="mb-4 flex items-center gap-3 rounded-xl border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-[#111] p-3">
+                <div class="w-10 h-10 rounded-full bg-orange-500 flex items-center justify-center text-white shrink-0">
+                  <i class="fa-solid fa-user text-sm" aria-hidden="true"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="font-medium text-sm dark:text-white truncate">{{ editCustomer.name }}</p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ editCustomer.phone }} · {{ editCustomer.linked ? 'Linked to their account' : 'Invited, not joined yet' }}</p>
+                </div>
+                <i class="fa-solid fa-lock text-gray-400 shrink-0" title="The customer cannot be changed" aria-hidden="true"></i>
+              </div>
+            } @else {
+              <div class="relative mb-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="qr-field-customerName" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Customer Name <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="qr-field-customerName"
+                      type="text"
+                      autocomplete="off"
+                      [(ngModel)]="customer.name"
+                      (ngModelChange)="onCustomerInput('name')"
+                      (focus)="onCustomerFocus()"
+                      (blur)="onCustomerBlur()"
+                      placeholder="e.g. Asha Mussa"
+                      required
+                      maxlength="255"
+                      [attr.aria-invalid]="isMissing('customerName')"
+                      class="w-full px-3 py-2 bg-gray-100 dark:bg-[#111] rounded-lg text-sm dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                      [class.ring-2]="isMissing('customerName')"
+                      [class.ring-red-400]="isMissing('customerName')"
+                    />
+                    <p *ngIf="isMissing('customerName')" class="mt-1 text-xs text-red-500">Customer name is required.</p>
+                  </div>
+                  <div>
+                    <label for="qr-field-customerPhone" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Customer Phone <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="qr-field-customerPhone"
+                      type="tel"
+                      autocomplete="off"
+                      inputmode="tel"
+                      [(ngModel)]="customer.phone"
+                      (ngModelChange)="onCustomerInput('phone')"
+                      (focus)="onCustomerFocus()"
+                      (blur)="onCustomerBlur()"
+                      placeholder="e.g. 0712 345 678"
+                      required
+                      maxlength="30"
+                      [attr.aria-invalid]="isMissing('customerPhone')"
+                      class="w-full px-3 py-2 bg-gray-100 dark:bg-[#111] rounded-lg text-sm dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                      [class.ring-2]="isMissing('customerPhone')"
+                      [class.ring-red-400]="isMissing('customerPhone')"
+                    />
+                    <p *ngIf="isMissing('customerPhone')" class="mt-1 text-xs text-red-500">
+                      {{ customer.phone.trim() ? 'Enter a valid phone number.' : 'Customer phone number is required.' }}
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Matching followers -->
+                <div *ngIf="showCustomerMatches && (customerMatches.length > 0 || isSearchingCustomers)"
+                     role="listbox" aria-label="Customers who follow you"
+                     class="absolute z-20 left-0 right-0 mt-1 bg-white dark:bg-[#222] rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 max-h-64 overflow-y-auto">
+                  <p *ngIf="isSearchingCustomers" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
+                    <i class="fa-solid fa-circle-notch fa-spin text-orange-500 mr-1" aria-hidden="true"></i>Looking for matching customers...
+                  </p>
+                  <p *ngIf="!isSearchingCustomers" class="px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Customers who follow you</p>
+                  <button
+                    *ngFor="let follower of customerMatches"
+                    type="button"
+                    role="option"
+                    (mousedown)="selectCustomer(follower)"
+                    class="w-full flex items-center gap-3 px-4 py-3 hover:bg-orange-50 dark:hover:bg-[#333] transition text-left"
+                  >
+                    <div class="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center text-white shrink-0">
+                      <i class="fa-solid fa-user text-xs" aria-hidden="true"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <p class="text-sm font-medium dark:text-white truncate">{{ followerName(follower) }}</p>
+                      <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ follower.phone || 'No phone number on profile' }}</p>
+                    </div>
+                    <span class="text-xs text-orange-600 dark:text-orange-400 shrink-0">Select</span>
+                  </button>
+                </div>
+              </div>
+
+              @if (selectedCustomer) {
+                <div class="mb-4 flex items-start gap-2 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-3">
+                  <i class="fa-solid fa-link text-green-600 mt-0.5 text-sm" aria-hidden="true"></i>
+                  <p class="flex-1 text-sm text-green-800 dark:text-green-300">
+                    Linked to <strong>{{ followerName(selectedCustomer) }}</strong>'s account. The parcel will appear in their products and shipments.
+                  </p>
+                  <button type="button" (click)="clearCustomer()" class="text-gray-400 hover:text-red-500 transition shrink-0" aria-label="Remove customer">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                  </button>
+                </div>
+              } @else if (customer.name.trim() && customer.phone.trim()) {
+                <div class="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
+                  <i class="fa-solid fa-envelope-open-text text-amber-600 mt-0.5 text-sm" aria-hidden="true"></i>
+                  <p class="text-sm text-amber-800 dark:text-amber-300">
+                    No follower picked. If this number belongs to one of your followers the parcel is linked to them; otherwise you get an invite link to send so the customer can track the parcel and join.
+                  </p>
+                </div>
+              }
+            }
+          } @else {
+            <h2 class="text-base font-semibold text-orange-500 mb-1 flex items-center gap-2">
+              <i class="fa-solid fa-user-tie"></i>
+              Assign Agent
+              <span class="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">Required</span>
+            </h2>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
+              A verified agent is required to handle this product's pickup and delivery.
+            </p>
+
+            <!-- Missing agent alert -->
+            <div *ngIf="!selectedAgent && product.name.trim() !== ''" class="mb-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3 flex items-start gap-2">
+              <i class="fa-solid fa-circle-exclamation text-red-500 mt-0.5 text-sm"></i>
+              <p class="text-sm text-red-700 dark:text-red-400">
+                Please select an agent below. The QR code scan will fail without an assigned agent.
+              </p>
+            </div>
+          }
 
           <!-- Transport method selection (choose first) -->
-          <div class="mb-4">
+          <div id="qr-field-transport" class="mb-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Transport Method <span class="text-red-500">*</span>
             </label>
             <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
-              Choose how this shipment should be transported, then pick an agent that offers it.
+              {{ isAgentMode ? 'How you will ship this parcel. Only methods of your receiving addresses are offered.' : 'Choose how this shipment should be transported, then pick an agent that offers it.' }}
             </p>
 
             <div *ngIf="availableTransportOptions.length > 0" class="grid grid-cols-2 gap-3">
@@ -263,11 +425,11 @@
               </button>
             </div>
 
-            <p *ngIf="isLoadingAgents" class="text-xs text-gray-500 dark:text-gray-400">
+            <p *ngIf="isLoadingAgents || (isAgentMode && isLoadingAddresses)" class="text-xs text-gray-500 dark:text-gray-400">
               <i class="fa-solid fa-circle-notch fa-spin mr-1"></i>Loading transport options...
             </p>
-            <p *ngIf="!isLoadingAgents && availableTransportOptions.length === 0" class="text-xs text-gray-500 dark:text-gray-400">
-              No transport options available.
+            <p *ngIf="!isLoadingAgents && !(isAgentMode && (isLoadingAddresses || addressesError)) && availableTransportOptions.length === 0" class="text-xs text-gray-500 dark:text-gray-400">
+              {{ isAgentMode ? 'You have no Air or Sea Freight receiving address abroad yet. Add one on your profile first.' : 'No transport options available.' }}
             </p>
             <p *ngIf="!selectedTransportMethod && availableTransportOptions.length > 0" class="text-xs text-red-500 mt-2">
               <i class="fa-solid fa-circle-exclamation mr-1"></i>Please choose a transport method
@@ -309,12 +471,12 @@
             You are booking directly with this agent.
           </p>
 
-          <!-- Agent address selection (shown when agent is selected) -->
-          <div *ngIf="selectedAgent" class="mt-4">
+          <!-- Receiving address abroad (the agent's own in agent mode, otherwise the selected agent's) -->
+          <div *ngIf="canChooseAddress" id="qr-field-address" class="mt-4">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Agent's Receiving Address Abroad <span class="text-red-500">*</span>
+              {{ isAgentMode ? 'Your Receiving Address Abroad' : "Agent's Receiving Address Abroad" }} <span class="text-red-500">*</span>
             </label>
-            <p class="text-xs text-gray-500 dark:text-gray-400 -mt-1 mb-2">Where your supplier sends the goods before they are shipped to Tanzania.</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 -mt-1 mb-2">{{ isAgentMode ? 'Where you received these goods before shipping them to Tanzania.' : 'Where your supplier sends the goods before they are shipped to Tanzania.' }}</p>
 
             <!-- Selected address badge -->
             <div *ngIf="selectedAddress" class="flex items-center gap-3 bg-blue-50 dark:bg-[#111] border border-blue-200 dark:border-blue-800 rounded-xl p-3 mb-3">
@@ -359,12 +521,12 @@
                   [(ngModel)]="addressSearchQuery"
                   (focus)="onAddressFocus()"
                   (blur)="onAddressBlur()"
-                  [placeholder]="selectedAgent ? 'Search or select address...' : 'Select an agent first...'"
-                  [disabled]="!selectedAgent"
+                  [placeholder]="canChooseAddress ? 'Search or select address...' : 'Select an agent first...'"
+                  [disabled]="!canChooseAddress"
                   class="w-full px-3 py-2 rounded-lg text-sm dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
                   [ngClass]="{
-                    'bg-gray-100 dark:bg-[#111] cursor-not-allowed': !selectedAgent,
-                    'bg-red-50 dark:bg-[#331111] ring-1 ring-red-300': selectedAgent && !selectedAddress
+                    'bg-gray-100 dark:bg-[#111] cursor-not-allowed': !canChooseAddress,
+                    'bg-red-50 dark:bg-[#331111] ring-1 ring-red-300': canChooseAddress && !selectedAddress
                   }"
                 />
                 <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
@@ -373,7 +535,7 @@
                 </span>
               </div>
               <div
-                *ngIf="showAddressDropdown && selectedAgent"
+                *ngIf="showAddressDropdown && canChooseAddress"
                 class="absolute z-20 w-full mt-1 bg-white dark:bg-[#222] rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 max-h-56 overflow-y-auto"
               >
                 <div *ngIf="filteredAddresses.length === 0" class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400 text-center">
@@ -418,21 +580,21 @@
               </div>
             </div>
 
-            <p *ngIf="selectedAgent && !selectedAddress && transportFilteredAddresses.length > 0" class="text-xs text-red-500 mt-2">
-              <i class="fa-solid fa-circle-exclamation mr-1"></i>Please select a pickup address for this agent
+            <p *ngIf="canChooseAddress && !selectedAddress && transportFilteredAddresses.length > 0" class="text-xs text-red-500 mt-2">
+              <i class="fa-solid fa-circle-exclamation mr-1"></i>{{ isAgentMode ? 'Please select the address where you received the goods' : 'Please select a pickup address for this agent' }}
             </p>
             <p *ngIf="addressesError" role="alert" class="text-xs text-red-500 mt-2">
               <i class="fa-solid fa-circle-exclamation mr-1" aria-hidden="true"></i>{{ addressesError }}
               <button type="button" (click)="retryAgentAddresses()" class="ml-1 underline font-medium">Try again</button>
             </p>
-            <p *ngIf="selectedAgent && !isLoadingAddresses && !addressesError && transportFilteredAddresses.length === 0 && !selectedAddress" class="text-xs text-gray-500 dark:text-gray-400 mt-2">
-              <ng-container *ngIf="selectedTransportMethod; else chooseTransport">This agent has no {{ transportLabel(selectedTransportMethod) }} receiving address abroad yet. Ask them to add one on their profile.</ng-container>
-              <ng-template #chooseTransport>Choose a transport method above to see this agent's addresses.</ng-template>
+            <p *ngIf="canChooseAddress && !isLoadingAddresses && !addressesError && transportFilteredAddresses.length === 0 && !selectedAddress" class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+              <ng-container *ngIf="selectedTransportMethod; else chooseTransport">{{ isAgentMode ? 'You have no ' + transportLabel(selectedTransportMethod) + ' receiving address abroad yet. Add one on your profile.' : 'This agent has no ' + transportLabel(selectedTransportMethod) + ' receiving address abroad yet. Ask them to add one on their profile.' }}</ng-container>
+              <ng-template #chooseTransport>{{ isAgentMode ? 'Choose a transport method above to see your addresses.' : "Choose a transport method above to see this agent's addresses." }}</ng-template>
             </p>
           </div>
 
           <!-- Followed-agent picker: no search, customers only see the agents they follow (never shown when the booking is fixed to one agent) -->
-          <div *ngIf="!selectedAgent && !isAgentLocked">
+          <div *ngIf="!isAgentMode && !selectedAgent && !isAgentLocked">
             <p *ngIf="isLoadingAgents" role="status" class="text-xs text-gray-500 dark:text-gray-400">
               <i class="fa-solid fa-circle-notch fa-spin text-orange-500 mr-1" aria-hidden="true"></i>Loading the agents you follow...
             </p>
@@ -530,18 +692,34 @@
 
         <!-- Generate / Update button -->
         <div *ngIf="!generatedQR || isEditMode" class="pt-4">
+          <!-- Enabled while fields are missing so a click can point at them -->
           <button
             (click)="generateQR()"
-            [disabled]="!isFormValid() || isLoading"
+            [disabled]="isLoading"
+            [class.opacity-60]="!isFormValid()"
             class="w-full py-3 bg-orange-500 text-white rounded-xl font-semibold hover:bg-orange-600 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             <i *ngIf="!isLoading" class="fa-solid fa-qrcode"></i>
             <i *ngIf="isLoading" class="fa-solid fa-circle-notch fa-spin"></i>
             {{ isLoading ? (isEditMode ? 'Updating...' : 'Generating...') : (isEditMode ? 'Update QR Code' : 'Generate QR Code') }}
           </button>
-          <p *ngIf="!isFormValid()" class="text-xs text-red-500 text-center mt-2 font-medium">
-            {{ getValidationMessage() }}
-          </p>
+          @if (missingFields().length > 0) {
+            <div class="mt-3 rounded-xl border p-3" role="status" aria-live="polite"
+                 [ngClass]="submitAttempted ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20' : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1a1a1a]'">
+              <p class="text-xs font-semibold" [ngClass]="submitAttempted ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-300'">
+                <i class="fa-solid fa-circle-exclamation mr-1" aria-hidden="true"></i>Required fields still to fill:
+              </p>
+              <ul class="mt-1 ml-5 list-disc text-xs" [ngClass]="submitAttempted ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-300'">
+                @for (field of missingFields(); track field.key) {
+                  <li>{{ field.label }}</li>
+                }
+              </ul>
+            </div>
+          } @else if (!isFormValid()) {
+            <p class="text-xs text-red-500 text-center mt-2 font-medium">
+              {{ getValidationMessage() }}
+            </p>
+          }
         </div>
 
         <!-- Cancel edit -->
@@ -577,12 +755,43 @@
               <div class="text-sm text-gray-600 dark:text-gray-300 space-y-1">
                 <p *ngIf="product.category">{{ product.category }}</p>
                 <p *ngIf="product.quantity">Qty: {{ product.quantity }}</p>
-                <p *ngIf="selectedAgent" class="flex items-center gap-1 text-orange-500">
+                <p *ngIf="selectedAgent && !isAgentMode" class="flex items-center gap-1 text-orange-500">
                   <i class="fa-solid fa-user-tie text-xs"></i>
                   {{ selectedAgent.firstname }} {{ selectedAgent.lastname }}
                 </p>
+                <p *ngIf="isAgentMode && labelCustomer" class="flex items-center gap-1 text-orange-500">
+                  <i class="fa-solid fa-user text-xs" aria-hidden="true"></i>
+                  {{ labelCustomer.name }} · {{ labelCustomer.phone }}
+                </p>
               </div>
             </div>
+
+            @if (isAgentMode && generatedForCustomer) {
+              <!-- Where the parcel went and the status it starts at -->
+              <div class="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 p-4 text-sm text-indigo-800 dark:text-indigo-300 space-y-1">
+                <p><i class="fa-solid fa-warehouse mr-1" aria-hidden="true"></i>Shipment created with status <strong>{{ agentStartStatusLabel }}</strong>.</p>
+                <p *ngIf="generatedTrackingNumber">Tracking number: <strong class="break-all">{{ generatedTrackingNumber }}</strong></p>
+              </div>
+              @if (generatedForCustomer.linked) {
+                <div class="rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-4 text-sm text-green-800 dark:text-green-300">
+                  <i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>
+                  Added to <strong>{{ generatedForCustomer.name }}</strong>'s account. They can see it in their products and shipments.
+                </div>
+              } @else if (inviteLink) {
+                <div class="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4 space-y-3">
+                  <p class="text-sm text-amber-800 dark:text-amber-300">
+                    <strong>{{ generatedForCustomer.name }}</strong> ({{ generatedForCustomer.phone }}) does not have a linked account yet.
+                    Send them this invite link: they can track the parcel right away, and when they sign up from it the parcel is added to their account and they follow you.
+                  </p>
+                  <app-link-share
+                    [url]="inviteLink"
+                    [title]="'Track your parcel on Pilikapilika'"
+                    [text]="'Hi ' + generatedForCustomer.name + ', track your parcel ' + product.name + ' here:'"
+                    [label]="'Share invite link'"
+                    [linkLabel]="'Invite link'" />
+                </div>
+              }
+            }
 
             <!-- Actions -->
             <div class="space-y-3">

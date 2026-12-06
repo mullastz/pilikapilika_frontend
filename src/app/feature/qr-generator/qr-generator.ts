@@ -1,13 +1,16 @@
-import { Component, OnInit, ChangeDetectorRef, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { QRCodeComponent } from 'angularx-qrcode';
-import { Subscription, retry } from 'rxjs';
+import { Subject, Subscription, catchError, debounceTime, distinctUntilChanged, of, retry, switchMap } from 'rxjs';
 import { QrCodeService, QrCodeResponse } from '../../core/services/qr-code.service';
 import { AgentService } from '../../core/services/agent.service';
-import { AgentFollowService } from '../../core/services/agent-follow.service';
+import { AgentFollowService, AgencyFollower } from '../../core/services/agent-follow.service';
+import { customerInviteLink } from '../../core/services/customer-invite.service';
+import { getShipmentStageLabel } from '../../core/helpers/shipment-progress.helper';
+import { LinkShare } from '../../shared/components/link-share/link-share';
 import { AuthService } from '../../core/services/auth.service';
 import { AddressService, Address, countryFlag } from '../../core/services/address.service';
 import { transportLabel, transportIcon, TRANSPORT_CATALOG } from '../../core/utils/transport-methods.util';
@@ -27,14 +30,26 @@ interface ProductDetails {
   totalVolume: string;
 }
 
+/** Fields that must be filled before a QR code can be generated. */
+export type RequiredField = 'productName' | 'quantity' | 'customerName' | 'customerPhone' | 'transport' | 'agent' | 'address';
+
+interface CustomerSummary {
+  name: string;
+  phone: string;
+  linked: boolean;
+}
+
+/** Same rule as the API: digits with optional +, spaces, dashes and brackets. */
+const PHONE_PATTERN = /^\+?[0-9][0-9\s\-()]{6,24}$/;
+
 @Component({
   selector: 'app-qr-generator',
   standalone: true,
-  imports: [CommonModule, FormsModule, QRCodeComponent],
+  imports: [CommonModule, FormsModule, QRCodeComponent, LinkShare],
   templateUrl: './qr-generator.html',
   styleUrl: './qr-generator.css',
 })
-export class QrGenerator implements OnInit {
+export class QrGenerator implements OnInit, OnDestroy {
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
   @ViewChild('qrCodeSection') qrCodeSection!: ElementRef<HTMLDivElement>;
 
@@ -52,7 +67,21 @@ export class QrGenerator implements OnInit {
   ) {}
 
   ngOnInit() {
+    this.currentUser = this.authService.getUser();
+    if (!this.currentUser || !this.authService.isAuthenticated()) {
+      // Nothing can be saved without an account: explain that instead of failing on the first request.
+      this.showLoginPrompt = true;
+      return;
+    }
+    const role = (this.currentUser.role || '').toLowerCase();
+    this.isAgentMode = role === 'seller' || role === 'agent';
     this.checkEditMode();
+    if (this.isAgentMode) {
+      // Agents generate codes for their customers and ship them themselves: no agent to pick.
+      this.setupCustomerSearch();
+      this.loadAgentAddresses(this.currentUser.uuid);
+      return;
+    }
     const preferred = this.route.snapshot.queryParamMap.get('agent');
     if (preferred && !this.route.snapshot.queryParamMap.get('edit')) {
       // Booking started from an agent's profile: the agent is fixed and other agents are never loaded.
@@ -61,6 +90,124 @@ export class QrGenerator implements OnInit {
     } else {
       this.loadAgents();
     }
+  }
+
+  ngOnDestroy(): void {
+    this.customerSearchSub?.unsubscribe();
+    this.addressRequest?.unsubscribe();
+  }
+
+  /** Signed-out visitors see why they cannot generate a code, with sign-in and sign-up buttons. */
+  showLoginPrompt = false;
+  /** Agent accounts generate codes for their customers instead of booking with an agent. */
+  isAgentMode = false;
+  private currentUser: User | null = null;
+  /** Set on the first Generate click, so missing required fields are highlighted from then on. */
+  submitAttempted = false;
+
+  // ── Customer details (agent mode) ───────────────────────────────
+  customer = { name: '', phone: '' };
+  /** A follower the agent picked: the parcel goes straight to their account. */
+  selectedCustomer: AgencyFollower | null = null;
+  customerMatches: AgencyFollower[] = [];
+  isSearchingCustomers = false;
+  showCustomerMatches = false;
+  private customerSearch$ = new Subject<string>();
+  private customerSearchSub: Subscription | null = null;
+  /** Customer of a code being edited: fixed once the parcel exists. */
+  editCustomer: CustomerSummary | null = null;
+  /** Result of generating a code for a customer. */
+  generatedForCustomer: CustomerSummary | null = null;
+  generatedShipmentStatus: string | null = null;
+  generatedTrackingNumber: string | null = null;
+  inviteLink: string | null = null;
+
+  /** Status a parcel generated by an agent starts at, shown before and after generating. */
+  get agentStartStatusLabel(): string {
+    return getShipmentStageLabel('at_warehouse', this.selectedTransportMethod);
+  }
+
+  private setupCustomerSearch(): void {
+    this.customerSearchSub?.unsubscribe();
+    this.customerSearchSub = this.customerSearch$.pipe(
+      debounceTime(300),
+      distinctUntilChanged(),
+      switchMap(query => {
+        if (query.length < 2) return of(null);
+        this.isSearchingCustomers = true;
+        this.cdr.detectChanges();
+        // Only the agent's followers are searched: they are the customers the agent may link.
+        return this.followService.followers(1, query, 5).pipe(catchError(() => of(null)));
+      }),
+    ).subscribe(response => {
+      this.isSearchingCustomers = false;
+      this.customerMatches = response?.data.followers ?? [];
+      this.cdr.detectChanges();
+    });
+  }
+
+  onCustomerInput(field: 'name' | 'phone'): void {
+    if (this.selectedCustomer) {
+      // Changing a picked customer's name or number means this parcel is for someone else.
+      const picked = field === 'name' ? this.followerName(this.selectedCustomer) : (this.selectedCustomer.phone || '');
+      if (picked) this.selectedCustomer = null;
+    }
+    this.showCustomerMatches = true;
+    this.customerSearch$.next((field === 'name' ? this.customer.name : this.customer.phone).trim());
+  }
+
+  onCustomerFocus(): void {
+    if (this.customerMatches.length > 0 && !this.selectedCustomer) this.showCustomerMatches = true;
+  }
+
+  onCustomerBlur(): void {
+    setTimeout(() => {
+      this.showCustomerMatches = false;
+      this.cdr.detectChanges();
+    }, 200);
+  }
+
+  selectCustomer(follower: AgencyFollower): void {
+    this.selectedCustomer = follower;
+    this.customer = { name: this.followerName(follower), phone: follower.phone || '' };
+    this.customerMatches = [];
+    this.showCustomerMatches = false;
+    this.cdr.detectChanges();
+  }
+
+  clearCustomer(): void {
+    this.selectedCustomer = null;
+    this.customer = { name: '', phone: '' };
+    this.customerMatches = [];
+    this.cdr.detectChanges();
+  }
+
+  followerName(follower: AgencyFollower): string {
+    return [follower.firstname, follower.lastname].filter(Boolean).join(' ') || 'Customer';
+  }
+
+  /** Customer printed on the label and shown in the summary. */
+  get labelCustomer(): CustomerSummary | null {
+    if (this.generatedForCustomer) return this.generatedForCustomer;
+    if (this.editCustomer) return this.editCustomer;
+    return this.customer.name.trim() ? { name: this.customer.name.trim(), phone: this.customer.phone.trim(), linked: !!this.selectedCustomer } : null;
+  }
+
+  // ── Login prompt ────────────────────────────────────────────────
+
+  signInFromPrompt(): void {
+    this.router.navigate(['/sign-in'], { queryParams: { returnUrl: this.router.url } });
+  }
+
+  signUpFromPrompt(): void {
+    // Sign-up continues through email verification and sign-in, which then returns here.
+    this.authService.rememberReturnUrl(this.router.url);
+    this.router.navigate(['/sign-up']);
+  }
+
+  leaveLoginPrompt(): void {
+    if (window.history.length > 1) this.location.back();
+    else this.router.navigate(['/']);
   }
 
   /** Set when the booking was started with the Book button on an agent profile; that agent cannot be changed. */
@@ -267,8 +414,12 @@ export class QrGenerator implements OnInit {
 
   // ── Transport method selection ──────────────────────────────────
 
-  /** Transport options offered by any of the loaded agents */
+  /** Transport options offered by any of the loaded agents; for an agent, those of their own abroad addresses. */
   get availableTransportOptions(): { value: string; label: string; icon: string }[] {
+    if (this.isAgentMode) {
+      const methods = new Set(this.addresses.map(address => (address.transport_method || '').toLowerCase()));
+      return TRANSPORT_CATALOG.filter(option => (option.value === 'air' || option.value === 'sea') && methods.has(option.value));
+    }
     const values = new Set<string>();
     this.agents.forEach(a => (a.transport_methods || []).forEach(v => values.add(v)));
     return [...values].map(v =>
@@ -306,6 +457,15 @@ export class QrGenerator implements OnInit {
   addressesError = '';
   private addressRequest: Subscription | null = null;
 
+  /** Whose receiving addresses are offered: the agent's own, or the agent the customer picked. */
+  get addressOwnerUuid(): string | null {
+    return this.isAgentMode ? this.currentUser?.uuid ?? null : this.selectedAgent?.uuid ?? null;
+  }
+
+  get canChooseAddress(): boolean {
+    return this.addressOwnerUuid !== null;
+  }
+
   /**
    * Loads the selected agent's receiving addresses. Only the latest request may update the list,
    * so a slow response for a previously selected agent can never replace the current agent's addresses.
@@ -321,23 +481,27 @@ export class QrGenerator implements OnInit {
       .pipe(retry({ count: 2, delay: 800 }))
       .subscribe({
         next: (response) => {
-          if (this.selectedAgent?.uuid !== agentUuid) return;
+          if (this.addressOwnerUuid !== agentUuid) return;
           this.addresses = (response.data || []).filter(address => address.address_type === 'abroad');
           this.isLoadingAddresses = false;
+          if (this.isAgentMode && !this.selectedTransportMethod && this.availableTransportOptions.length === 1) {
+            this.selectedTransportMethod = this.availableTransportOptions[0].value;
+          }
           this.autoSelectSingleAddress();
           this.cdr.detectChanges();
         },
         error: () => {
-          if (this.selectedAgent?.uuid !== agentUuid) return;
+          if (this.addressOwnerUuid !== agentUuid) return;
           this.isLoadingAddresses = false;
-          this.addressesError = "Couldn't load this agent's addresses.";
+          this.addressesError = this.isAgentMode ? "Couldn't load your receiving addresses." : "Couldn't load this agent's addresses.";
           this.cdr.detectChanges();
         },
       });
   }
 
   retryAgentAddresses(): void {
-    if (this.selectedAgent) this.loadAgentAddresses(this.selectedAgent.uuid);
+    const owner = this.addressOwnerUuid;
+    if (owner) this.loadAgentAddresses(owner);
   }
 
   // ── Category dropdown ───────────────────────────────────────────
@@ -395,7 +559,7 @@ export class QrGenerator implements OnInit {
   // ── Address dropdown ────────────────────────────────────────────
 
   onAddressFocus(): void {
-    if (!this.selectedAgent) return;
+    if (!this.canChooseAddress) return;
     this.showAddressDropdown = true;
   }
 
@@ -479,7 +643,14 @@ export class QrGenerator implements OnInit {
   // ── QR generation ───────────────────────────────────────────────
 
   generateQR() {
-    if (!this.isFormValid() || this.isLoading) return;
+    if (this.isLoading) return;
+    if (!this.isFormValid()) {
+      // Point at what is missing instead of silently doing nothing.
+      this.submitAttempted = true;
+      this.cdr.detectChanges();
+      this.focusFirstMissingField();
+      return;
+    }
     this.isLoading = true;
     this.errorMessage = null;
 
@@ -489,13 +660,17 @@ export class QrGenerator implements OnInit {
     if (this.product.description.trim()) formData.append('description', this.product.description.trim());
     if (this.product.category)          formData.append('category', this.product.category);
     if (this.product.packageType)       formData.append('package_type', this.product.packageType);
-    if (this.product.quantity !== null && this.product.quantity > 0)
-      formData.append('quantity', String(this.product.quantity));
+    formData.append('quantity', String(Number(this.product.quantity)));
     if (this.product.totalWeight.trim()) formData.append('total_weight', this.product.totalWeight.trim());
     if (this.product.totalVolume.trim()) formData.append('total_volume', this.product.totalVolume.trim());
-    if (this.selectedAgent)             formData.append('assigned_agent_uuid', this.selectedAgent.uuid);
+    if (this.selectedAgent && !this.isAgentMode) formData.append('assigned_agent_uuid', this.selectedAgent.uuid);
     if (this.selectedAddress)           formData.append('agent_address_id', String(this.selectedAddress.id));
     if (this.selectedTransportMethod)   formData.append('transport_method', this.selectedTransportMethod);
+    if (this.isAgentMode && !this.editUuid) {
+      formData.append('customer_name', this.customer.name.trim());
+      formData.append('customer_phone', this.customer.phone.trim());
+      if (this.selectedCustomer) formData.append('customer_uuid', this.selectedCustomer.uuid);
+    }
 
     this.productPhotos.forEach((photo) => {
       if (photo.file.size > 0) formData.append('photos[]', photo.file);
@@ -539,6 +714,7 @@ export class QrGenerator implements OnInit {
     } else {
       this.qrCodeService.store(formData).subscribe({
         next: (response: QrCodeResponse) => {
+          this.captureCustomerResult(response);
           handleSuccess(buildUrl(window.location.origin, response.data.qr_code.uuid), response.data.qr_code.uuid);
         },
         error: handleError,
@@ -546,34 +722,67 @@ export class QrGenerator implements OnInit {
     }
   }
 
+  /** Who the agent's parcel went to, and the invite link when the customer has no account yet. */
+  private captureCustomerResult(response: QrCodeResponse): void {
+    const { customer, shipment, invitation } = response.data;
+    this.generatedForCustomer = customer ? { name: customer.name, phone: customer.phone, linked: customer.linked } : null;
+    this.generatedShipmentStatus = shipment?.status ?? null;
+    this.generatedTrackingNumber = shipment?.tracking_number ?? null;
+    this.inviteLink = invitation ? customerInviteLink(window.location.origin, invitation.id, invitation.token) : null;
+  }
+
+  get isQuantityValid(): boolean {
+    const quantity = Number(this.product.quantity);
+    return this.product.quantity !== null && String(this.product.quantity) !== '' && Number.isInteger(quantity) && quantity >= 1;
+  }
+
+  get isCustomerPhoneValid(): boolean {
+    return PHONE_PATTERN.test(this.customer.phone.trim());
+  }
+
+  /** Required fields that are still empty or invalid, in the order they appear on the form. */
+  missingFields(): { key: RequiredField; label: string }[] {
+    const missing: { key: RequiredField; label: string }[] = [];
+    if (!this.product.name.trim()) missing.push({ key: 'productName', label: 'Product name' });
+    if (!this.isQuantityValid) missing.push({ key: 'quantity', label: 'Quantity (1 or more)' });
+    if (this.isAgentMode && !this.editCustomer) {
+      if (this.customer.name.trim().length < 2) missing.push({ key: 'customerName', label: 'Customer name' });
+      if (!this.isCustomerPhoneValid) {
+        missing.push({ key: 'customerPhone', label: this.customer.phone.trim() ? 'A valid customer phone number' : 'Customer phone number' });
+      }
+    }
+    if (!this.selectedTransportMethod) missing.push({ key: 'transport', label: 'Transport method' });
+    if (!this.isAgentMode && !this.selectedAgent) missing.push({ key: 'agent', label: 'Agent' });
+    if (!this.selectedAddress) missing.push({ key: 'address', label: this.isAgentMode ? 'Your receiving address abroad' : "Agent's receiving address abroad" });
+    return missing;
+  }
+
+  /** Highlights a required field once the user has tried to generate without it. */
+  isMissing(key: RequiredField): boolean {
+    return this.submitAttempted && this.missingFields().some(field => field.key === key);
+  }
+
+  private focusFirstMissingField(): void {
+    const first = this.missingFields()[0];
+    if (!first || typeof document === 'undefined') return;
+    const element = document.getElementById(`qr-field-${first.key}`);
+    element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (element instanceof HTMLInputElement) element.focus({ preventScroll: true });
+  }
+
   isFormValid(): boolean {
-    return (
-      this.product.name.trim() !== '' &&
-      this.selectedTransportMethod !== null &&
-      this.selectedAgent !== null &&
-      (this.selectedAgent.transport_methods || []).includes(this.selectedTransportMethod) &&
-      this.selectedAddress !== null &&
-      this.addressMatchesTransport(this.selectedAddress)
-    );
+    return this.getValidationMessage() === '';
   }
 
   getValidationMessage(): string {
-    if (this.product.name.trim() === '') {
-      return 'Please enter a product name to continue';
+    const missing = this.missingFields();
+    if (missing.length > 0) {
+      return `Please fill in: ${missing.map(field => field.label).join(', ')}`;
     }
-    if (!this.selectedTransportMethod) {
-      return 'Please choose a transport method for this shipment';
-    }
-    if (!this.selectedAgent) {
-      return 'Please select an agent to handle this delivery';
-    }
-    if (!(this.selectedAgent.transport_methods || []).includes(this.selectedTransportMethod)) {
+    if (!this.isAgentMode && !(this.selectedAgent!.transport_methods || []).includes(this.selectedTransportMethod!)) {
       return 'The selected agent does not offer the chosen transport method';
     }
-    if (!this.selectedAddress) {
-      return 'Please select an agent address for pickup';
-    }
-    if (!this.addressMatchesTransport(this.selectedAddress)) {
+    if (!this.addressMatchesTransport(this.selectedAddress!)) {
       return 'The selected address does not match the chosen transport method';
     }
     return '';
@@ -599,7 +808,8 @@ export class QrGenerator implements OnInit {
       // fallback to cached user if API fails
     }
 
-    const agent = this.selectedAgent;
+    // An agent generating for a customer is the shipping agent on the label.
+    const agent = this.isAgentMode ? currentUser : this.selectedAgent;
 
     const escapeHtml = (str: string): string => {
       if (!str) return '';
@@ -652,7 +862,10 @@ export class QrGenerator implements OnInit {
 
     const addressRows: [string, string][] = [];
 
-    const customerRows: [string, string][] = currentUser
+    const labelCustomer = this.labelCustomer;
+    const customerRows: [string, string][] = this.isAgentMode
+      ? (labelCustomer ? [['Name', labelCustomer.name], ['Phone', labelCustomer.phone]] : [])
+      : currentUser
       ? [
           ['Name', `${currentUser.firstname || ''} ${currentUser.lastname || ''}`.trim()],
           ['Phone', currentUser.phone || ''],
@@ -848,8 +1061,16 @@ export class QrGenerator implements OnInit {
           this.selectedTransportMethod = data.transport_method;
         }
 
-        // Restore selected agent
-        if (data.assigned_agent_uuid) {
+        if (this.isAgentMode) {
+          // The customer is fixed once the parcel exists; the agent's own addresses are already loading.
+          if (data.created_by !== this.currentUser?.uuid) {
+            this.errorMessage = 'Agent accounts can only edit QR codes generated for customers.';
+          }
+          this.editCustomer = data.customer
+            ? { name: `${data.customer.firstname || ''} ${data.customer.lastname || ''}`.trim(), phone: data.customer.phone || '', linked: !!data.customer.linked }
+            : null;
+        } else if (data.assigned_agent_uuid) {
+          // Restore selected agent
           const foundAgent = this.agents.find((a) => a.uuid === data.assigned_agent_uuid);
           if (foundAgent) {
             this.selectedAgent = foundAgent;
@@ -900,6 +1121,20 @@ export class QrGenerator implements OnInit {
     this.selectedAgent = null;
     this.selectedAddress = null;
     this.agentSearchQuery = '';
+    this.submitAttempted = false;
+    this.customer = { name: '', phone: '' };
+    this.selectedCustomer = null;
+    this.customerMatches = [];
+    this.editCustomer = null;
+    this.generatedForCustomer = null;
+    this.generatedShipmentStatus = null;
+    this.generatedTrackingNumber = null;
+    this.inviteLink = null;
+    if (this.isAgentMode) {
+      // The agent's addresses stay loaded: offer the same defaults as on first opening.
+      if (this.availableTransportOptions.length === 1) this.selectedTransportMethod = this.availableTransportOptions[0].value;
+      this.autoSelectSingleAddress();
+    }
     // A booking started from an agent profile keeps that agent for the next parcel too.
     if (this.lockedAgent && this.lockedAgent.availability_status === 'available') {
       const methods = this.lockedAgent.transport_methods || [];

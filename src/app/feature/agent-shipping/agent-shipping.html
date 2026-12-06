@@ -107,7 +107,7 @@
                 <!-- DETAILS -->
                 <div class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 space-y-1 mb-3">
 
-                    <p><strong>Customer:</strong> {{shipment.user?.firstname}} {{shipment.user?.lastname}}</p>
+                    <p><strong>Customer:</strong> {{shipment.user?.firstname}} {{shipment.user?.lastname}}<ng-container *ngIf="!shipment.user && shipment.customer_invitation">{{ shipment.customer_invitation.name }} (invited, {{ shipment.customer_invitation.phone }})</ng-container></p>
                     <p><strong>From:</strong> {{shipment.pickup_address}}</p>
                     <p><strong>To:</strong> {{shipment.destination_address}}</p>
                     <p><strong>Price:</strong> <span class="text-orange-500">${{shipment.estimated_price}}</span></p>

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AgentFollowService } from '../../core/services/agent-follow.service';
+import { CustomerInviteService } from '../../core/services/customer-invite.service';
 import { AddressService } from '../../core/services/address.service';
 import { AgentService } from '../../core/services/agent.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -41,6 +42,7 @@ function setup(options: { loggedIn: boolean; agents?: Agent[]; followed?: Agent[
       },
       { provide: QrCodeService, useValue: { getAll: () => of({ data: [] }) } },
       { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+      { provide: CustomerInviteService, useValue: { pending: () => null, clearPending: vi.fn(), accept: vi.fn() } },
     ],
   });
   return { getAvailableAgents, list, follow };

@@ -1,7 +1,27 @@
 import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiService } from './api.service';
-import { Agent, User } from '../interfaces/auth.interface';
+import { Address } from './address.service';
+import { Agent, AgentProfile, UpdateAgentProfileRequest, User } from '../interfaces/auth.interface';
+
+/** An agent's account as the admin API returns it: the profile is a nested `agent_profile`. */
+export interface AdminAgentWithProfile extends User {
+  agent_profile: AgentProfile | null;
+  /** Only on the single-agent endpoint (`getAgentProfile`). */
+  addresses?: Address[];
+}
+
+/** Account fields an admin may change; email is fixed, like on the user's own Manage Account page. */
+export interface AdminUserUpdate {
+  firstname: string;
+  lastname: string;
+  gender: string | null;
+  phone: string | null;
+  region: string | null;
+  district: string | null;
+  ward: string | null;
+  role: string;
+}
 
 export interface DashboardStats {
   totals: {
@@ -78,7 +98,7 @@ export class AdminService {
     return this.api.get<{ data: User }>(`admin/users/${id}`).pipe(map(res => res.data));
   }
 
-  updateUser(id: number, data: Partial<User>): Observable<{ message: string; data: User }> {
+  updateUser(id: number, data: Partial<AdminUserUpdate>): Observable<{ message: string; data: User }> {
     return this.api.put<{ message: string; data: User }>(`admin/users/${id}`, data);
   }
 
@@ -95,16 +115,17 @@ export class AdminService {
   }
 
   // Agents
-  getAgents(params?: { page?: number; per_page?: number; search?: string; verified?: boolean; pending?: boolean }): Observable<PaginatedResponse<Agent>> {
-    return this.api.get<{ data: PaginatedResponse<Agent> }>('admin/agents', this.toQuery(params)).pipe(map(res => res.data));
+  getAgents(params?: { page?: number; per_page?: number; search?: string; verified?: boolean; pending?: boolean }): Observable<PaginatedResponse<AdminAgentWithProfile>> {
+    return this.api.get<{ data: PaginatedResponse<AdminAgentWithProfile> }>('admin/agents', this.toQuery(params)).pipe(map(res => res.data));
   }
 
-  getAgentProfile(id: number): Observable<{ data: Agent }> {
-    return this.api.get<{ data: Agent }>(`admin/agents/${id}/profile`);
+  /** The agent's account with its `agent_profile` (null until the agent first saves one). */
+  getAgentProfile(id: number): Observable<AdminAgentWithProfile> {
+    return this.api.get<{ data: AdminAgentWithProfile }>(`admin/agents/${id}/profile`).pipe(map(res => res.data));
   }
 
-  updateAgentProfile(id: number, data: any): Observable<{ message: string; data: Agent }> {
-    return this.api.put<{ message: string; data: Agent }>(`admin/agents/${id}/profile`, data);
+  updateAgentProfile(id: number, data: UpdateAgentProfileRequest): Observable<{ message: string; data: AdminAgentWithProfile }> {
+    return this.api.put<{ message: string; data: AdminAgentWithProfile }>(`admin/agents/${id}/profile`, data);
   }
 
   verifyAgent(id: number): Observable<{ message: string; data: Agent }> {
@@ -120,7 +141,7 @@ export class AdminService {
   }
 
   // Shipments (real shipment records)
-  getShipments(params?: { page?: number; per_page?: number; search?: string; status?: string }): Observable<any> {
+  getShipments(params?: { page?: number; per_page?: number; search?: string; status?: string; agent_id?: string; transport_method?: string }): Observable<any> {
     return this.api.get<{ data: any }>('admin/shipments', this.toQuery(params)).pipe(map(res => res.data));
   }
 
@@ -162,7 +183,7 @@ export class AdminService {
   }
 
   // Containers
-  getContainers(params?: { page?: number; per_page?: number; search?: string; status?: string; agent_id?: string }): Observable<any> {
+  getContainers(params?: { page?: number; per_page?: number; search?: string; status?: string; agent_id?: string; transport_method?: string }): Observable<any> {
     return this.api.get<{ data: any }>('admin/containers', this.toQuery(params)).pipe(map(res => res.data));
   }
 
@@ -192,27 +213,6 @@ export class AdminService {
 
   bulkUpdateContainerStatus(ids: string[], status: string): Observable<{ message: string }> {
     return this.api.post<{ message: string }>('admin/containers/bulk-update-status', { ids, status });
-  }
-
-  // Addresses
-  getAddresses(params?: { page?: number; per_page?: number; search?: string; user_id?: number }): Observable<any> {
-    return this.api.get<{ data: any }>('admin/addresses', this.toQuery(params)).pipe(map(res => res.data));
-  }
-
-  getAddress(id: number): Observable<any> {
-    return this.api.get<{ data: any }>(`admin/addresses/${id}`).pipe(map(res => res.data));
-  }
-
-  updateAddress(id: number, data: any): Observable<{ message: string; data: any }> {
-    return this.api.put<{ message: string; data: any }>(`admin/addresses/${id}`, data);
-  }
-
-  deleteAddress(id: number): Observable<{ message: string }> {
-    return this.api.delete<{ message: string }>(`admin/addresses/${id}`);
-  }
-
-  setDefaultAddress(id: number): Observable<{ message: string; data: any }> {
-    return this.api.post<{ message: string; data: any }>(`admin/addresses/${id}/set-default`, {});
   }
 
   // QR Codes
@@ -272,42 +272,6 @@ export class AdminService {
 
   deletePayment(id: number): Observable<{ message: string }> {
     return this.api.delete<{ message: string }>(`admin/payments/${id}`);
-  }
-
-  // Email Verifications
-  getEmailVerifications(params?: { page?: number; per_page?: number; search?: string; used?: boolean }): Observable<any> {
-    return this.api.get<{ data: any }>('admin/email-verifications', this.toQuery(params)).pipe(map(res => res.data));
-  }
-
-  resendEmailVerification(id: number): Observable<{ message: string }> {
-    return this.api.post<{ message: string }>(`admin/email-verifications/${id}/resend`, {});
-  }
-
-  verifyEmailManual(id: number): Observable<{ message: string }> {
-    return this.api.post<{ message: string }>(`admin/email-verifications/${id}/verify-manual`, {});
-  }
-
-  // Password Reset Tokens
-  getPasswordResetTokens(params?: { page?: number; per_page?: number; search?: string; used?: boolean }): Observable<any> {
-    return this.api.get<{ data: any }>('admin/password-reset-tokens', this.toQuery(params)).pipe(map(res => res.data));
-  }
-
-  deletePasswordResetToken(id: number): Observable<{ message: string }> {
-    return this.api.delete<{ message: string }>(`admin/password-reset-tokens/${id}`);
-  }
-
-  // User Keys
-  getUserKeys(params?: { page?: number; per_page?: number; search?: string }): Observable<any> {
-    return this.api.get<{ data: any }>('admin/user-keys', this.toQuery(params)).pipe(map(res => res.data));
-  }
-
-  getUserKey(id: number): Observable<any> {
-    return this.api.get<{ data: any }>(`admin/user-keys/${id}`).pipe(map(res => res.data));
-  }
-
-  // Messages
-  getMessages(params?: { page?: number; per_page?: number; search?: string }): Observable<any> {
-    return this.api.get<{ data: any }>('admin/messages', this.toQuery(params)).pipe(map(res => res.data));
   }
 
   // Logs

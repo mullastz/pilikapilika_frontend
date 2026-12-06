@@ -1,7 +1,15 @@
 <div>
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Containers</h1>
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Containers &amp; Batches</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Sea freight ships in containers, air freight in batches.</p>
+    </div>
     <div class="flex flex-col sm:flex-row gap-2">
+      <select [(ngModel)]="transportFilter" (change)="onTransportChange()" aria-label="Filter by transport type" class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1a1a1a] text-sm text-gray-700 dark:text-gray-200">
+        @for (opt of transportOptions; track opt.value) {
+          <option [value]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
       <select [(ngModel)]="statusFilter" (change)="onStatusChange()" class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1a1a1a] text-sm text-gray-700 dark:text-gray-200">
         @for (opt of statusOptions; track opt.value) {
           <option [value]="opt.value">{{ opt.label }}</option>
@@ -18,7 +26,7 @@
         <input
           [(ngModel)]="searchQuery"
           (keyup.enter)="onSearch()"
-          placeholder="Search containers..."
+          placeholder="Search by reference or agent..."
           class="pl-9 pr-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1a1a1a] text-sm text-gray-700 dark:text-gray-200 w-48 sm:w-64 focus:outline-none focus:ring-2 focus:ring-[#FF7800]"
         />
       </div>
@@ -49,6 +57,7 @@
             <input type="checkbox" [checked]="selectedIds().length === containers().length && containers().length > 0" (change)="toggleSelectAll()" class="rounded border-gray-300 text-[#FF7800] focus:ring-[#FF7800]" />
           </th>
           <th class="px-4 py-3">Reference</th>
+          <th class="px-4 py-3">Type</th>
           <th class="px-4 py-3">Agent</th>
           <th class="px-4 py-3">Status</th>
           <th class="px-4 py-3">Shipments</th>
@@ -62,6 +71,7 @@
             <tr>
               <td class="px-4 py-3"><div class="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-4"></div></td>
               <td class="px-4 py-3"><div class="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-24"></div></td>
+              <td class="px-4 py-3"><div class="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-16"></div></td>
               <td class="px-4 py-3"><div class="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-32"></div></td>
               <td class="px-4 py-3"><div class="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-20"></div></td>
               <td class="px-4 py-3"><div class="h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse w-12"></div></td>
@@ -71,7 +81,7 @@
           }
         } @else if (containers().length === 0) {
           <tr>
-            <td colspan="7" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">No containers found.</td>
+            <td colspan="8" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">No containers or batches found.</td>
           </tr>
         } @else {
           @for (container of containers(); track container.id) {
@@ -80,6 +90,13 @@
                 <input type="checkbox" [checked]="selectedIds().includes(container.id)" (change)="toggleSelect(container.id)" class="rounded border-gray-300 text-[#FF7800] focus:ring-[#FF7800]" />
               </td>
               <td class="px-4 py-3 text-gray-800 dark:text-gray-200 font-medium">{{ container.reference_number }}</td>
+              <td class="px-4 py-3">
+                @if (transportBadge(container.transport_method); as badge) {
+                  <span [class]="badge.class + ' px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap'">{{ badge.text }} · {{ kindLabel(container) }}</span>
+                } @else {
+                  <span class="text-gray-400">-</span>
+                }
+              </td>
               <td class="px-4 py-3 text-gray-800 dark:text-gray-200">{{ getAgentName(container) }}</td>
               <td class="px-4 py-3">
                 <span [class]="statusBadgeClass(container.status) + ' px-2 py-0.5 rounded-full text-xs font-medium'">{{ statusLabel(container.status) }}</span>
@@ -117,7 +134,7 @@
   <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" (click)="closeModal()">
     <div class="bg-white dark:bg-[#1a1a1a] rounded-2xl p-6 max-w-3xl w-full shadow-2xl max-h-[85vh] overflow-y-auto" (click)="$event.stopPropagation()">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Container Details</h3>
+        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ kindLabel(container) }} Details</h3>
         <button (click)="closeModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><i class="fa-solid fa-times"></i></button>
       </div>
 
@@ -129,6 +146,10 @@
         <div class="bg-gray-50 dark:bg-[#222] rounded-xl p-4">
           <span class="block text-xs text-gray-500 mb-1">Status</span>
           <span [class]="statusBadgeClass(container.status) + ' px-2 py-0.5 rounded-full text-xs font-medium'">{{ statusLabel(container.status) }}</span>
+        </div>
+        <div class="bg-gray-50 dark:bg-[#222] rounded-xl p-4">
+          <span class="block text-xs text-gray-500 mb-1">Transport</span>
+          <span class="font-medium text-gray-900 dark:text-white">{{ transportName(container.transport_method) }}</span>
         </div>
         <div class="bg-gray-50 dark:bg-[#222] rounded-xl p-4">
           <span class="block text-xs text-gray-500 mb-1">Agent</span>
@@ -146,7 +167,7 @@
           <thead class="bg-gray-50 dark:bg-[#222] text-gray-600 dark:text-gray-300 uppercase text-xs font-semibold">
             <tr>
               <th class="px-4 py-3">Tracking #</th>
-              <th class="px-4 py-3">Buyer</th>
+              <th class="px-4 py-3">Client</th>
               <th class="px-4 py-3">Expected</th>
               <th class="px-4 py-3">Loaded</th>
               <th class="px-4 py-3">Pivot Qty</th>
